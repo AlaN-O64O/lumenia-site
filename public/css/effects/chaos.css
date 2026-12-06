@@ -1,0 +1,25 @@
+/* ═══ Хаос: дрожащие буквы в анкете (js/effects/chaos.js) ═══ */
+.dz-w { display: inline-block; white-space: nowrap; }
+.dz { display: inline-block; animation: dz-jit var(--d) ease-in-out var(--dl) infinite; }
+/* все буквы — inline-block, чтобы работал scale; переход нужен для смены букв */
+.dz-w > span { display: inline-block; transition: scale .15s ease-out, opacity .15s ease-out; }
+/* буква, которая только что поменялась местами */
+.dz-w > span.sw { scale: 1.18; opacity: .6; }
+@keyframes dz-jit {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+  40% { transform: translate(calc(var(--x) * -.6), calc(var(--y) * .5)) rotate(calc(var(--r) * -1)); }
+  60% { transform: translate(calc(var(--x) * .4), calc(var(--y) * -1)) rotate(calc(var(--r) * .5)); }
+  80% { transform: translate(calc(var(--x) * -1), calc(var(--y) * .3)) skewX(calc(var(--r) * -1)); }
+}
+.dz.run { animation-name: dz-run; }
+@keyframes dz-run {
+  0%, 100% { transform: translate(0, 0); }
+  35% { transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+  70% { transform: translate(calc(var(--x) * -1), calc(var(--y) * -.6)) rotate(calc(var(--r) * -1)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dz { animation: none; }
+  .dz-w > span { transition: none; }
+  .dz-w > span.sw { scale: 1; opacity: 1; }
+}

@@ -1,0 +1,387 @@
+// Страница admin.html
+import { userReady, ROLE_LABEL } from "../core/header.js";
+import { db, auth, firebaseConfig } from "../core/firebase.js";
+import { requestView, pushNotice, adminUids } from "../core/notify.js";
+import { initializeApp, getApps } from "../core/sdk/app.js";
+import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
+import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc } from "../core/sdk/firestore.js";
+import { $, el, fmt } from "../lib/dom.js";
+import { loadFonts } from "../lib/fonts.js";
+import { cleanHtml } from "../lib/sanitize.js";
+import { dataOf, getVersion, anketaKey } from "../versions/engine.js";
+
+loadFonts();
+const me = await userReady;
+const params = new URLSearchParams(location.search);
+
+if (!me.isAdmin) {
+  $("denied").classList.remove("hidden");
+} else {
+  $("panel").classList.remove("hidden");
+  // роль «Админ Premium» выдать может только сам Premium (так же устроены и правила базы)
+  if (me.isPremium) { $("optPremium").hidden = false; $("optPremium").disabled = false; }
+
+  // ---------- Вкладки ----------
+  const tabs = [...document.querySelectorAll(".atab")];
+  function showTab(name) {
+    tabs.forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    $("tab-requests").classList.toggle("hidden", name !== "requests");
+    $("tab-accounts").classList.toggle("hidden", name !== "accounts");
+    $("tab-news").classList.toggle("hidden", name !== "news");
+  }
+  tabs.forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  showTab(["accounts", "news"].includes(params.get("tab")) ? params.get("tab") : "requests");
+
+  // ---------- Окно проверки ----------
+  function closeModal() { $("modal").classList.add("hidden"); }
+  $("mClose").onclick = closeModal;
+  $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+  async function resolve(id, r, approve, text, btns, errBox) {
+    // заявка на версию, которой больше нет в реестре: не пишем её в обычную анкету
+    if (approve && r.version && r.version !== "normal" && !getVersion(r.version)) {
+      errBox.textContent = "Версия «" + r.version + "» убрана из реестра (js/config/character-features.js), принять нельзя.";
+      return;
+    }
+    if (!approve && !text) {
+      errBox.textContent = "Напиши комментарий, почему возвращаешь.";
+      return;
+    }
+    btns.forEach((b) => (b.disabled = true));
+    try {
+      const batch = writeBatch(db);
+      if (approve) {
+        batch.update(doc(db, "characters", r.charId),
+          getVersion(r.version)
+            ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
+            : { anketa: r.newHtml, updatedAt: serverTimestamp() });
+      }
+      batch.update(doc(db, "requests", id), {
+        status: approve ? "approved" : "rejected",
+        adminComment: text,
+        resolvedAt: serverTimestamp(),
+        resolvedBy: me.nick
+      });
+      const req = { id, charId: r.charId, charName: r.charName, authorNick: r.authorNick };
+      // автору: принято или нет
+      pushNotice(batch, db, r.authorUid, approve ? "request_approved" : "request_rejected", req, me);
+      // всем админам: что заявку проверили
+      for (const aid of await adminUids(db)) {
+        pushNotice(batch, db, aid, approve ? "admin_approved" : "admin_rejected", req, me);
+      }
+      await batch.commit();
+      closeModal();
+      await loadRequests();
+    } catch (e) {
+      errBox.textContent = "Не удалось: " + e.message;
+      btns.forEach((b) => (b.disabled = false));
+    }
+  }
+
+  async function openReview(id, r) {
+    const body = $("mBody");
+    body.innerHTML = "";
+    body.append(el("h2", "", "Заявка на правку: «" + (r.charName || "?") + "»" + (getVersion(r.version) ? getVersion(r.version).texts.requestTitle : "")));
+
+    if (r.status === "pending") {
+      // предупреждение, если анкету меняли после подачи заявки
+      try {
+        const cs = await getDoc(doc(db, "characters", r.charId));
+        if (cs.exists() && cleanHtml((getVersion(r.version) ? (dataOf(cs.data(), r.version) || {}).anketa : cs.data().anketa) || "") !== cleanHtml(r.baseHtml || "")) {
+          body.append(el("div", "note",
+            "Внимание: после подачи заявки анкету уже меняли. " +
+            "Если принять, текущая версия на сайте будет заменена версией справа."));
+        }
+      } catch (e) { /* не страшно */ }
+    }
+
+    body.append(requestView(r));
+
+    if (r.status === "pending") {
+      const box = el("div", "form-field");
+      box.append(el("label", "", "Комментарий (обязателен, если возвращаешь)"));
+      const ta = el("textarea");
+      ta.maxLength = 500;
+      box.append(ta);
+      body.append(box);
+
+      const bar = el("div", "toolbar");
+      const ok = el("button", "", "Принять");
+      const no = el("button", "ghost", "Вернуть с комментарием");
+      bar.append(ok, no);
+      body.append(bar);
+      const err = el("div");
+      err.id = "error";
+      body.append(err);
+
+      ok.onclick = () => resolve(id, r, true, ta.value.trim(), [ok, no], err);
+      no.onclick = () => resolve(id, r, false, ta.value.trim(), [ok, no], err);
+    }
+    $("modal").classList.remove("hidden");
+  }
+
+  // ---------- Списки заявок ----------
+  const ICON = { pending: "📝", approved: "✅", rejected: "↩️" };
+  function reqCard(x, dim) {
+    const card = el("div", "msg" + (dim ? " dim" : " unread"));
+    const body = el("div", "msg-body");
+    const sub = "Подал(а): " + (x.authorNick || "?") +
+      (x.status === "approved" ? " · принял(а) " + (x.resolvedBy || "") : "") +
+      (x.status === "rejected" ? " · вернул(а) " + (x.resolvedBy || "") : "");
+    body.append(
+      el("div", "msg-title", "«" + (x.charName || "?") + "» · правка анкеты"),
+      el("div", "msg-sub", sub),
+      el("div", "msg-meta", fmt(x.createdAt))
+    );
+    card.append(el("div", "msg-icon", ICON[x.status] || "📝"), body);
+    card.onclick = () => openReview(x.id, x);
+    return card;
+  }
+  function fillList(listEl, arr, dim, emptyText) {
+    listEl.innerHTML = "";
+    if (arr.length === 0) { listEl.append(el("div", "muted", emptyText)); return; }
+    arr.forEach((x) => listEl.append(reqCard(x, dim)));
+  }
+
+  async function loadRequests() {
+    const col = collection(db, "requests");
+    const toItem = (d) => ({ id: d.id, ...d.data() });
+    const [p, h] = await Promise.all([
+      getDocs(query(col, where("status", "==", "pending"))),
+      getDocs(query(col, orderBy("createdAt", "desc"), limit(30)))
+    ]);
+    const time = (x) => (x.createdAt ? x.createdAt.toMillis() : 0);
+    const pending = p.docs.map(toItem).sort((a, b) => time(b) - time(a));
+    const history = h.docs.map(toItem).filter((x) => x.status !== "pending");
+
+    $("pendTitle").textContent = "На проверке (" + pending.length + ")";
+    $("reqCount").textContent = pending.length;
+    $("reqCount").classList.toggle("hidden", pending.length === 0);
+    fillList($("pendList"), pending, false, "Новых заявок нет.");
+    fillList($("histList"), history, true, "Пока ничего не обработано.");
+  }
+
+  // ---------- Новости: список с правкой и удалением ----------
+  async function loadNewsAdmin() {
+    const box = $("newsAdminList");
+    box.innerHTML = "";
+    try {
+      const snap = await getDocs(query(collection(db, "news"), orderBy("createdAt", "desc"), limit(50)));
+      if (snap.empty) { box.append(el("div", "muted", "Новостей пока нет.")); return; }
+      for (const d of snap.docs) {
+        const n = d.data();
+        const card = el("div", "msg");
+        const body = el("div", "msg-body");
+        body.append(
+          el("div", "msg-title", n.title || "Без заголовка"),
+          el("div", "msg-sub", (n.author || "?") + (n.tg ? " · ✈️ в Telegram" : "") + (n.updatedAt ? " · изменено" : "")),
+          el("div", "msg-meta", fmt(n.createdAt))
+        );
+        const edit = el("a", "muted", "Править");
+        edit.href = "edit/news-edit.html?id=" + d.id;
+        const del = el("a", "muted", "Удалить");
+        del.onclick = async () => {
+          if (!confirm("Удалить новость «" + (n.title || "") + "»? Во входящих у участников останется заголовок, а текст откроется как «удалена». В Telegram отправленное сообщение останется.")) return;
+          try { await deleteDoc(doc(db, "news", d.id)); await loadNewsAdmin(); }
+          catch (e) { alert("Не удалось удалить: " + e.message); }
+        };
+        const act = el("div", "t-actions");
+        act.append(edit, del);
+        body.append(act);
+        card.append(el("div", "msg-icon", "📣"), body);
+        box.append(card);
+      }
+    } catch (e) {
+      box.append(el("div", "muted", "Не удалось загрузить новости: " + e.message));
+    }
+  }
+
+  // ---------- Обновление схемы (один раз) ----------
+  $("migrateBtn").onclick = async () => {
+    if (!confirm("Выполнить обновление схемы?")) return;
+    $("migrateMsg").textContent = "Работаю…";
+    try {
+      const us = await getDocs(collection(db, "users"));
+      const byNick = {};
+      const batch = writeBatch(db);
+      us.docs.forEach((d) => {
+        const u = d.data();
+        byNick[(u.nick || "").toLowerCase()] = d.id;
+        batch.set(doc(db, "profiles", d.id), { nick: u.nick || "", avatar: u.avatar || "" });
+      });
+      const cs = await getDocs(collection(db, "characters"));
+      let fixed = 0;
+      cs.docs.forEach((c) => {
+        const d = c.data();
+        if (Array.isArray(d.ownerUids)) return;   // уже перенесено
+        const uids = (d.owners || [])
+          .map((n) => byNick[(n || "").toLowerCase()])
+          .filter(Boolean);
+        batch.update(c.ref, { ownerUids: uids });
+        fixed++;
+      });
+      await batch.commit();
+      $("migrateMsg").textContent =
+        "Готово ✓ Участников: " + us.size + ", персонажей обновлено: " + fixed;
+    } catch (e) {
+      $("migrateMsg").textContent = "Не удалось: " + e.message;
+    }
+  };
+
+  // ---------- Переименование участника админом ----------
+  async function renameUser(u) {
+    const input = prompt("Новое имя на сайте для «" + u.nick + "»:", u.nick);
+    if (input === null) return;
+    const nick = input.trim();
+    if (!nick || nick === u.nick) return;
+
+    const all = await getDocs(collection(db, "users"));
+    if (all.docs.some((d) => d.id !== u.id && (d.data().nick || "").toLowerCase() === nick.toLowerCase())) {
+      alert("Имя «" + nick + "» уже занято.");
+      return;
+    }
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, "users", u.id), { nick });
+      batch.update(doc(db, "profiles", u.id), { nick });
+      await batch.commit();
+      await loadUsers();
+    } catch (e) {
+      alert("Не удалось переименовать: " + e.message);
+    }
+  }
+
+  // ---------- Аккаунты: список ----------
+  async function loadUsers() {
+    const snap = await getDocs(collection(db, "users"));
+    const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const time = (u) => (u.createdAt ? u.createdAt.toMillis() : 0);
+    users.sort((a, b) => {
+      const ra = a.role === "admin_premium" ? 0 : a.role === "admin" ? 1 : 2;
+      const rb = b.role === "admin_premium" ? 0 : b.role === "admin" ? 1 : 2;
+      return ra - rb || time(a) - time(b);
+    });
+
+    $("listTitle").textContent = "Аккаунты (" + users.length + ")";
+    const list = $("userList");
+    list.innerHTML = "";
+    for (const u of users) {
+      const row = document.createElement("a");
+      row.className = "user-row";
+      row.href = "profile.html?id=" + u.id;
+
+      const ava = document.createElement("div");
+      ava.className = "hdr-avatar";
+      if (u.avatar) {
+        const img = document.createElement("img");
+        img.src = u.avatar; img.alt = "";
+        ava.append(img);
+      } else {
+        ava.textContent = (u.nick || "?")[0].toUpperCase();
+      }
+
+      const main = document.createElement("div");
+      main.className = "u-main";
+      const nick = document.createElement("div");
+      nick.className = "u-nick"; nick.textContent = u.nick || "—";
+      const login = document.createElement("div");
+      login.className = "u-login"; login.textContent = u.login ? "@" + u.login : "";
+      main.append(nick, login);
+
+      const role = document.createElement("div");
+      role.className = "u-role";
+      role.textContent = ROLE_LABEL[u.role] || "Участник";
+
+      const date = document.createElement("div");
+      date.className = "u-date";
+      date.textContent = u.createdAt ? u.createdAt.toDate().toLocaleDateString("ru-RU") : "";
+
+      const ren = document.createElement("button");
+      ren.className = "ghost small";
+      ren.style.marginTop = "0";
+      ren.textContent = "Переименовать";
+      ren.onclick = (e) => { e.preventDefault(); e.stopPropagation(); renameUser(u); };
+
+      row.append(ava, main, role, date, ren);
+      list.append(row);
+    }
+  }
+
+  // ---------- Аккаунты: создание ----------
+  $("genPass").onclick = () => {
+    const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const arr = crypto.getRandomValues(new Uint32Array(10));
+    $("newPass").value = [...arr].map((n) => chars[n % chars.length]).join("");
+  };
+
+  $("createBtn").onclick = async () => {
+    $("createMsg").textContent = "";
+    $("creds").classList.add("hidden");
+    $("copyCreds").classList.add("hidden");
+
+    const login = $("newLogin").value.trim().toLowerCase();
+    const nick = $("newNick").value.trim();
+    const pass = $("newPass").value;
+    const role = $("newRole").value;
+
+    if (!/^[a-z0-9._-]{3,20}$/.test(login)) {
+      $("createMsg").textContent = "Ник для входа: 3–20 символов, только латиница, цифры, точка, дефис, подчёркивание.";
+      return;
+    }
+    if (!nick) { $("createMsg").textContent = "Укажи имя на сайте."; return; }
+    if (pass.length < 6) { $("createMsg").textContent = "Пароль должен быть не короче 6 символов."; return; }
+
+    const existing = await getDocs(collection(db, "users"));
+    if (existing.docs.some((d) => (d.data().nick || "").toLowerCase() === nick.toLowerCase())) {
+      $("createMsg").textContent = "Имя «" + nick + "» уже занято, возьми другое.";
+      return;
+    }
+
+    $("createBtn").disabled = true;
+    $("createMsg").textContent = "Создаю…";
+    try {
+      // Запасное подключение: новый аккаунт создаётся в нём, а ты остаёшься в своём
+      const secondary = getApps().find((a) => a.name === "secondary")
+        || initializeApp(firebaseConfig, "secondary");
+      const sAuth = getAuth(secondary);
+      const cred = await createUserWithEmailAndPassword(sAuth, login + "@lumenia.local", pass);
+      await signOut(sAuth);
+
+      const nb = writeBatch(db);
+      nb.set(doc(db, "users", cred.user.uid), {
+        login, nick, role, avatar: "", bio: "", telegram: "", createdAt: serverTimestamp()
+      });
+      nb.set(doc(db, "profiles", cred.user.uid), { nick, avatar: "" });
+      await nb.commit();
+
+      $("createMsg").textContent = "Готово ✓";
+      const text = "Сайт: https://lumenia-gods.web.app\nНик для входа: " + login + "\nПароль: " + pass;
+      $("creds").textContent = text;
+      $("creds").classList.remove("hidden");
+      $("copyCreds").classList.remove("hidden");
+      $("copyCreds").onclick = () => navigator.clipboard.writeText(text);
+
+      $("newLogin").value = ""; $("newNick").value = ""; $("newPass").value = "";
+      await loadUsers();
+    } catch (e) {
+      $("createMsg").textContent = e.code === "auth/email-already-in-use"
+        ? "Такой ник уже занят. Если его нет в списке ниже, удали аккаунт в консоли Firebase (Authentication) и попробуй снова."
+        : "Не удалось создать: " + e.message;
+    }
+    $("createBtn").disabled = false;
+  };
+
+  // ---------- Запуск ----------
+  await Promise.all([loadRequests(), loadUsers(), loadNewsAdmin()]);
+
+  // ссылка из уведомления: открыть нужную заявку сразу
+  const reqId = params.get("req");
+  if (reqId) {
+    try {
+      const s = await getDoc(doc(db, "requests", reqId));
+      if (s.exists()) openReview(reqId, s.data());
+    } catch (e) { /* не страшно */ }
+  }
+}
+  

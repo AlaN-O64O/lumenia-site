@@ -1,0 +1,266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function isAdmin() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'admin_premium'];
+    }
+    // Админ Premium: всё, что может админ, и ещё создаёт/правит версии персонажей (заражённая, Слияние и новые из реестра на сайте).
+    // Новые версии лежат в characters/{id}.versions.<id>, их записи (лор и т.д.) помечены полем ver. Старые — поля infected/fusion.
+    // Роль выдаётся вручную (поле role = 'admin_premium' в документе users/{uid}).
+    function isPremium() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin_premium';
+    }
+    // Поле версии (infected / fusion) не изменилось
+    function sameField(f) {
+      return request.resource.data.get(f, null) == resource.data.get(f, null);
+    }
+    // В поле версии изменилась только анкета (так админ принимает заявку на правку)
+    function anketaOnly(f) {
+      return (f in resource.data) && (f in request.resource.data)
+        && request.resource.data[f].diff(resource.data[f]).affectedKeys().hasOnly(['anketa']);
+    }
+    function myNick() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nick;
+    }
+    function isOwner(charId) {
+      return isMember() &&
+        request.auth.uid in get(/databases/$(database)/documents/characters/$(charId)).data.ownerUids;
+    }
+
+    // Мир: карта и локации. Читают все, правят только админы
+    match /world/{id} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.image.matches('https://res.cloudinary.com/.*');
+    }
+
+    match /locations/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+        && request.resource.data.short.size() <= 160
+        && request.resource.data.text.size() <= 8000
+        && (request.resource.data.icon == '' || request.resource.data.icon.matches('https://res.cloudinary.com/.*'))
+        && (request.resource.data.get('x', null) == null
+            || (request.resource.data.x is number && request.resource.data.x >= 0 && request.resource.data.x <= 100))
+        && (request.resource.data.get('y', null) == null
+            || (request.resource.data.y is number && request.resource.data.y >= 0 && request.resource.data.y <= 100));
+      allow delete: if isAdmin();
+    }
+
+    // Публичная мини-карточка: только имя и аватарка
+    match /profiles/{uid} {
+      allow read: if true;
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (
+        request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick', 'avatar'])
+        && request.resource.data.nick == getAfter(/databases/$(database)/documents/users/$(uid)).data.nick
+        && request.resource.data.avatar == getAfter(/databases/$(database)/documents/users/$(uid)).data.avatar
+      );
+    }
+
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isMember());
+      allow create: if isPremium()
+        || (isAdmin() && request.resource.data.get('role', 'player') != 'admin_premium');
+      allow update: if isPremium()
+        || (isAdmin()
+            && request.resource.data.get('role', 'player') != 'admin_premium'
+            && resource.data.get('role', 'player') != 'admin_premium')
+        || (
+        request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar', 'bio', 'nick', 'telegram'])
+        && (!('bio' in request.resource.data) || request.resource.data.bio.size() <= 500)
+        && (!('avatar' in request.resource.data) || request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+        && (!('nick' in request.resource.data) || (request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 24))
+        && (!('telegram' in request.resource.data) || request.resource.data.telegram.matches('^[A-Za-z0-9_]{0,32}$'))
+      );
+    }
+
+    // Сообщения (уведомления) в личной папке пользователя
+    match /users/{uid}/inbox/{nid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['type', 'reqId', 'charId', 'charName', 'authorNick', 'actorUid', 'actorNick', 'createdAt', 'read', 'toId', 'toName', 'newsId', 'title'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorNick == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.read == false
+        && request.resource.data.type in ['request_sent', 'request_new', 'request_approved', 'request_rejected', 'admin_approved', 'admin_rejected', 'relation_sent', 'relation_new', 'relation_approved', 'relation_rejected', 'news']
+        && (
+          // Новость во входящие может разослать только её автор-админ (новость создаётся в том же пакете)
+          (request.resource.data.type == 'news'
+            && isAdmin()
+            && getAfter(/databases/$(database)/documents/news/$(request.resource.data.newsId)).data.authorUid == request.auth.uid)
+          || (request.resource.data.type in ['request_sent', 'request_new']
+            && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.reqId)).data.authorUid == request.auth.uid)
+          || (request.resource.data.type in ['request_approved', 'request_rejected', 'admin_approved', 'admin_rejected']
+            && isAdmin())
+          || (request.resource.data.type in ['relation_sent', 'relation_new']
+            && getAfter(/databases/$(database)/documents/characters/$(request.resource.data.charId)/relations/$(request.resource.data.reqId)).data.authorUid == request.auth.uid)
+          || (request.resource.data.type == 'relation_approved'
+            && getAfter(/databases/$(database)/documents/characters/$(request.resource.data.charId)/relations/$(request.resource.data.reqId)).data.status == 'approved'
+            && (isAdmin() || isOwner(request.resource.data.toId)))
+          || (request.resource.data.type == 'relation_rejected'
+            && getAfter(/databases/$(database)/documents/characters/$(request.resource.data.charId)/relations/$(request.resource.data.reqId)).data.status == 'rejected'
+            && (isAdmin() || isOwner(request.resource.data.toId)))
+        );
+    }
+
+    match /characters/{id} {
+      allow read: if resource.data.archived == false || isAdmin();
+      // Поля infected (заражённая версия) и fusion (Слияние) создаёт и меняет только админ Premium.
+      // Обычному админу можно одно: при одобрении заявки менять infected.anketa или fusion.anketa.
+      // Слияние (и только его) ещё правят люди из списка fusionEditors у этого бога.
+      allow create: if isAdmin() && (isPremium()
+        || (!('infected' in request.resource.data) && !('fusion' in request.resource.data)));
+      allow update: if isPremium()
+        || (isAdmin() && (
+              (sameField('infected') && sameField('fusion'))
+              || (anketaOnly('infected') && sameField('fusion'))
+              || (sameField('infected') && anketaOnly('fusion'))
+           ))
+        || (isMember()
+            && request.auth.uid in resource.data.get('fusionEditors', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fusion', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    match /characters/{id}/lore/{entry} {
+      allow read: if resource.data.hidden == false || isAdmin();
+      allow delete: if request.auth != null && (
+        isAdmin() || (request.auth.uid == resource.data.authorUid && isOwner(id))
+      );
+      allow create: if request.auth != null && (isAdmin() || isOwner(id))
+        && request.resource.data.keys().hasOnly(['html', 'title', 'author', 'authorUid', 'createdAt', 'hidden', 'infected', 'fusion', 'ver'])
+        && (!('ver' in request.resource.data) || (request.resource.data.ver is string && request.resource.data.ver.size() <= 25))
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.author == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.hidden == false
+        && request.resource.data.html.size() <= 100000
+        && request.resource.data.title.size() <= 150;
+      allow update: if isAdmin() || (
+        request.auth != null && request.auth.uid == resource.data.authorUid && isOwner(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['html', 'title', 'updatedAt', 'hidden'])
+        && (request.resource.data.hidden == true || resource.data.hidden == false)
+        && request.resource.data.html.size() <= 100000
+        && request.resource.data.title.size() <= 150
+      );
+    }
+
+    match /characters/{id}/extras/{entry} {
+      allow read: if isAdmin() ||
+        get(/databases/$(database)/documents/characters/$(id)).data.archived == false;
+      allow delete: if request.auth != null && (
+        isAdmin() || (request.auth.uid == resource.data.authorUid && isOwner(id))
+      );
+      allow create: if request.auth != null && (isAdmin() || isOwner(id))
+        && request.resource.data.keys().hasOnly(['html', 'title', 'kind', 'author', 'authorUid', 'createdAt', 'infected', 'fusion', 'ver'])
+        && (!('ver' in request.resource.data) || (request.resource.data.ver is string && request.resource.data.ver.size() <= 25))
+        && request.resource.data.kind in ['fact', 'headcanon', 'note', 'other']
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.author == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.html.size() <= 100000
+        && request.resource.data.title.size() <= 150;
+      allow update: if isAdmin() || (
+        request.auth != null && request.auth.uid == resource.data.authorUid && isOwner(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['html', 'title', 'kind', 'updatedAt'])
+        && request.resource.data.kind in ['fact', 'headcanon', 'note', 'other']
+        && request.resource.data.html.size() <= 100000
+        && request.resource.data.title.size() <= 150
+      );
+    }
+
+    // Отношения персонажа к другим персонажам
+    match /characters/{id}/relations/{rid} {
+      allow read: if resource.data.status == 'approved' || isAdmin()
+        || isOwner(id) || isOwner(resource.data.toId);
+      allow create: if request.auth != null && (isAdmin() || isOwner(id))
+        && request.resource.data.keys().hasOnly(['toId', 'toName', 'toAvatar', 'title', 'html', 'status', 'author', 'authorUid', 'createdAt', 'infected', 'fusion', 'ver'])
+        && (!('ver' in request.resource.data) || (request.resource.data.ver is string && request.resource.data.ver.size() <= 25))
+        && request.resource.data.toId != id
+        && exists(/databases/$(database)/documents/characters/$(request.resource.data.toId))
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.author == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.html.size() <= 100000
+        && request.resource.data.title.size() <= 100
+        && (request.resource.data.status == 'pending'
+            || (request.resource.data.status == 'approved'
+                && (isAdmin() || isOwner(request.resource.data.toId))));
+      allow update: if isAdmin()
+        // владелец адресата отвечает на заявку
+        || (request.auth != null && isOwner(resource.data.toId) && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewComment', 'reviewedBy', 'reviewedAt'])
+            && request.resource.data.status in ['approved', 'rejected']
+            && request.resource.data.reviewComment.size() <= 500)
+        // автор правит свои отношения (после правки снова на проверку)
+        || (request.auth != null && request.auth.uid == resource.data.authorUid && isOwner(id)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'html', 'status', 'updatedAt'])
+            && request.resource.data.html.size() <= 100000
+            && request.resource.data.title.size() <= 100
+            && (request.resource.data.status == 'pending'
+                || (request.resource.data.status == 'approved' && isOwner(resource.data.toId))));
+      allow delete: if isAdmin() || (
+        request.auth != null && request.auth.uid == resource.data.authorUid && isOwner(id)
+      );
+    }
+
+    match /requests/{rid} {
+      allow read: if request.auth != null &&
+        (isAdmin() || resource.data.authorUid == request.auth.uid);
+      allow create: if request.auth != null && isOwner(request.resource.data.charId)
+        && request.resource.data.keys().hasOnly(['type', 'charId', 'charName', 'authorUid', 'authorNick', 'baseHtml', 'newHtml', 'comment', 'status', 'createdAt', 'version'])
+        && request.resource.data.type == 'anketa'
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorNick == myNick()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.newHtml.size() <= 150000
+        && request.resource.data.baseHtml.size() <= 150000
+        && request.resource.data.comment.size() <= 500;
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (
+        request.auth != null && request.auth.uid == resource.data.authorUid
+        && resource.data.status == 'pending'
+      );
+    }
+
+    // Новости: читают все вошедшие участники, пишут только админы. Участникам они приходят во «Входящие» (type: 'news').
+    // Поле tg = «отправить в Telegram»: его читает бот-функция (functions/index.js).
+    match /news/{nid} {
+      allow read: if isMember();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'html', 'image', 'tg', 'author', 'authorUid', 'createdAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.author == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 150
+        && request.resource.data.html.size() <= 100000
+        && (!('image' in request.resource.data) || request.resource.data.image == ''
+            || request.resource.data.image.matches('https://res.cloudinary.com/.*'));
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'html', 'image', 'updatedAt'])
+        && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 150
+        && request.resource.data.html.size() <= 100000
+        && (!('image' in request.resource.data) || request.resource.data.image == ''
+            || request.resource.data.image.matches('https://res.cloudinary.com/.*'));
+      allow delete: if isAdmin();
+    }
+  }
+}

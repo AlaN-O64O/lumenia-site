@@ -1,0 +1,25 @@
+import { initializeApp } from "./sdk/app.js";
+import { getAuth } from "./sdk/auth.js";
+import { getFirestore } from "./sdk/firestore.js";
+
+export const firebaseConfig = {
+  apiKey: "AIzaSyAWZf2ZLwht2ObP2r2i1Pi3Vk93leLZF9k",
+  authDomain: "lumenia-gods.firebaseapp.com",
+  projectId: "lumenia-gods",
+  storageBucket: "lumenia-gods.firebasestorage.app",
+  messagingSenderId: "30678827038",
+  appId: "1:30678827038:web:98318c4f91a1ec45762e0f"
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+// Уведомление в Telegram (воркер проверяет токен входа и отправляет сообщение)
+const TG_WORKER = "https://lumenia-tg.alimzangabbasov1.workers.dev/";
+export async function tgPush(kind, id) {
+  try {
+    const token = await auth.currentUser.getIdToken();
+    await fetch(TG_WORKER, { method: "POST", body: JSON.stringify({ kind, id, token }) });
+  } catch (e) { console.warn("Telegram:", e); }
+}

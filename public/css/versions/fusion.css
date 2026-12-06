@@ -1,0 +1,93 @@
+/* ══════════════════════════════════════════════════════════════════════
+   СЛИЯНИЕ (id: fusion; Бог Света и Солнца) — оранжевое пламя, кнопка-солнце.
+   JS-часть: js/versions/fusion/ · регистрация: js/config/character-features.js
+   ══════════════════════════════════════════════════════════════════════ */
+body.fusion-page, .fusion {
+  --bg: #120803; --panel: #2a1507; --panel-solid: #2a1507; --panel-hover: #40200b;
+  --accent: #ff8a1f; --on-accent: #fff; --text: #f6ece0; --muted: #e6bd8a;
+  --field: rgba(26, 12, 4, .75); --card-line: #7a3a10; color-scheme: dark;
+}
+.fusion { color: var(--text); }
+
+/* Кнопка-солнышко */
+.ver-btn.sun-btn { filter: drop-shadow(0 0 4px rgba(255,170,50,.4)); }
+.sun-btn .halo { background: radial-gradient(circle, rgba(40,12,0,.95) 28%, rgba(180,70,0,.45) 55%, transparent 72%); }
+.sun-btn .rays { fill: #ffb02e; transform-origin: 50px 50px; transition: fill .5s; }
+.sun-btn .sface { fill: #2b1305; stroke: #ffb02e; stroke-width: 2.5; transition: fill .5s, stroke .5s, stroke-width .5s; }
+.sun-btn .score { fill: #ffb02e; transition: fill .5s; }
+.ver-btn.sun-btn.on { filter: drop-shadow(0 0 8px #ff8a1f) drop-shadow(0 0 18px rgba(255,120,0,.8)); animation: sun-pulse 2.2s ease-in-out infinite; }
+.sun-btn.on .rays { fill: #ff6a00; animation: sun-spin 16s linear infinite; }
+.sun-btn.on .sface { fill: #ff8a1f; stroke: #ffd27a; stroke-width: 4; }
+.sun-btn.on .score { fill: #fff3b0; }
+@keyframes sun-spin { to { transform: rotate(360deg); } }
+@keyframes sun-pulse { 50% { filter: drop-shadow(0 0 4px #ff8a1f) drop-shadow(0 0 26px rgba(255,150,30,1)); } }
+
+/* Вспышка и кнопка редактора */
+#flash.fusion { background: radial-gradient(circle at 50% 30%, rgba(255,170,40,.65), transparent 70%); }
+.btn-link.btn-fusion { background: #c2570c; color: #fff; }
+.btn-link.btn-fusion:hover { background: #ea6f12; }
+
+/* Страница бога */
+body.fusion-page { background: radial-gradient(90% 55% at 50% 0%, #4a2208 0%, #120803 75%) fixed #120803; }
+#page.fusion .t-entry, #page.fusion .x-card {
+  background: linear-gradient(135deg, #3a1a07, #220f04);
+  box-shadow: inset 0 0 0 1px #a8480a, inset 0 0 22px rgba(255,138,31,.22);
+}
+#page.fusion .pager > .panel:first-child {
+  padding: 20px 22px; border-radius: var(--radius);
+  background: radial-gradient(120% 100% at 50% 0%, #46200a, #220f04);
+  box-shadow: inset 0 0 0 1px #a8480a, inset 0 0 26px rgba(255,138,31,.25);
+}
+#page.fusion .tabs { border-bottom-color: #7a3a10; }
+#page.fusion h1 { text-shadow: 0 0 16px rgba(255,150,40,.8); }
+
+/* Пламя на заднем фоне: языки огня и искры */
+#fire { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .8s; }
+body.fusion-page #fire { opacity: .85; }
+#fire i {
+  position: absolute; bottom: -12vh; left: var(--x); width: var(--w); height: var(--h);
+  border-radius: 50% 50% 45% 45% / 75% 75% 25% 25%;
+  background: radial-gradient(ellipse at 50% 85%, #fff3b0 0%, #ffb02e 30%, #ff5a00 60%, transparent 75%);
+  filter: blur(14px); mix-blend-mode: screen; transform-origin: 50% 100%;
+  animation: flame var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
+}
+@keyframes flame {
+  0%   { transform: scaleY(.75) translateX(-8px); opacity: .45; }
+  50%  { transform: scaleY(1.1) scaleX(.9) translateX(10px); opacity: .7; }
+  100% { transform: scaleY(.9) scaleX(1.05) translateX(-4px); opacity: .5; }
+}
+#fire b {
+  position: absolute; bottom: -10px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: #ffd27a; box-shadow: 0 0 8px 2px #ff8a1f; opacity: 0;
+  animation: ember var(--d) linear infinite; animation-delay: var(--dl);
+}
+@keyframes ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--dx), -75vh); opacity: 0; }
+}
+
+/* Список богов: строка и карточка с живым огнём внизу */
+.god.fusion {
+  background: linear-gradient(90deg, #3a1604, #220d02);
+  box-shadow: inset 0 0 0 1px #c2570c, 0 0 20px rgba(255,140,30,.35);
+}
+.god-card.fusion {
+  --line: #f59e0b; position: relative; isolation: isolate; overflow: hidden;
+  background: linear-gradient(180deg, #3a1604, #1a0a03);
+  box-shadow: 0 0 22px rgba(255,140,30,.4);
+}
+.god.fusion::before, .god-card.fusion::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 100% at 20% 100%, rgba(255,150,30,.6), transparent 70%),
+    radial-gradient(50% 90% at 72% 100%, rgba(255,90,0,.5), transparent 70%);
+  animation: fire-glow 2.4s ease-in-out infinite alternate;
+}
+@keyframes fire-glow {
+  from { opacity: .55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0) scaleY(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fire i, #fire b, .god.fusion::before, .god-card.fusion::before { animation: none !important; }
+}

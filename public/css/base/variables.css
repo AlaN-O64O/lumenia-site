@@ -1,0 +1,16 @@
+/* ===== ЦВЕТА И ШРИФТ: меняй здесь ===== */
+:root {
+  --bg: #14101c;          /* фон сайта */
+  --panel: #1f1830;       /* шапка, карточки, окна */
+  --panel-hover: #2a2141; /* подсветка при наведении */
+  --accent: #e11d48;      /* главный цвет: кнопки, логотип */
+  --text: #eeeaf5;        /* основной текст */
+  --muted: #a79fba;       /* бледный текст */
+  --radius: 14px;         /* скругление углов */
+  --font: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+a { color: inherit; text-decoration: none; }
+.hidden { display: none !important; }

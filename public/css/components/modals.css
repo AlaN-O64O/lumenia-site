@@ -1,0 +1,16 @@
+/* ===== ОКНА-МЕНЮШКИ ===== */
+.modal { z-index: 200; }
+.modal-box.big {
+  position: relative; width: min(1000px, 94vw); max-height: 90vh;
+  overflow: auto; padding: 24px;
+}
+.modal-box.big button { width: auto; margin-top: 0; }
+.modal-box.big .modal-close {
+  position: absolute; top: 10px; right: 12px; z-index: 2;
+  background: transparent; color: var(--muted); font-size: 22px; padding: 4px 10px;
+}
+.modal-box.big .modal-close:hover { color: var(--accent); }
+.modal-box.big h2 { margin: 0 36px 4px 0; font-size: 22px; }
+.m-meta { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+.m-label { color: var(--accent); font-weight: 700; margin: 18px 0 6px; }
+.m-text { white-space: pre-wrap; background: var(--bg); border-radius: 10px; padding: 10px 12px; }

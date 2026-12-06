@@ -1,0 +1,60 @@
+/* ══════════════════════════════════════════════════════════════════════
+   ПЕРЕКЛЮЧАТЕЛЬ ВЕРСИЙ — общее для ВСЕХ кнопок-версий (звезда, солнце, и любые новые).
+   Здесь только то, что одинаково у всех: размер, нажатие, ореол, плавная смена, вспышка.
+   Внешний вид конкретной версии лежит в её файле: css/versions/<id>.css
+   Кнопки новых версий без своего CSS получают .ver-btn-emoji (см. ниже), цвет берётся из реестра.
+   ══════════════════════════════════════════════════════════════════════ */
+.ver-btn {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: inherit; margin-left: auto; z-index: 1; cursor: pointer;
+  transition: transform .2s, filter .5s; -webkit-tap-highlight-color: transparent;
+}
+.ver-btn:hover { transform: scale(1.08); }
+.ver-btn:active { transform: scale(.94); }
+.ver-btn:focus-visible { outline: 2px solid var(--vb, #a98be8); outline-offset: 4px; }
+.ver-btn svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+.ver-btn .halo {
+  position: absolute; inset: -12px; border-radius: 50%; pointer-events: none;
+  opacity: 0; transform: scale(.6); transition: opacity .6s, transform .6s;
+}
+.ver-btn.on .halo { opacity: 1; transform: scale(1); }
+
+/* Размеры кнопки: на странице бога рядом с именем и в карточке списка */
+.name-row .ver-btn { width: 64px; height: 64px; }
+.name-row .ver-btn .halo { inset: -20px; }
+.god-card .ver-btn { width: 46px; height: 46px; margin-left: 0; }
+.god-card .ver-btn .halo { inset: -10px; }
+
+/* Несколько кнопок рядом: по кнопке на каждую существующую версию */
+.ver-switch { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; flex: none; }
+.ver-switch .ver-btn { margin-left: 0; }
+.god-card .ver-switch { gap: 6px; }
+
+/* ── Универсальная кнопка для новых версий (эмодзи в круге). Цвет — переменная --vb из реестра ── */
+.ver-btn-emoji { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--vb) 40%, transparent)); }
+.ver-btn-emoji .halo { background: radial-gradient(circle, rgba(0,0,0,.9) 28%, color-mix(in srgb, var(--vb) 45%, transparent) 55%, transparent 72%); }
+.ver-btn-emoji .ver-face {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  font-size: 1.5em; line-height: 1;
+  background: color-mix(in srgb, var(--vb) 18%, #0b0b12);
+  box-shadow: inset 0 0 0 2.5px var(--vb); transition: background .5s, box-shadow .5s;
+}
+.ver-btn-emoji.on { filter: drop-shadow(0 0 8px var(--vb)) drop-shadow(0 0 16px color-mix(in srgb, var(--vb) 75%, transparent)); animation: ver-pulse 2.4s ease-in-out infinite; }
+.ver-btn-emoji.on .ver-face { background: color-mix(in srgb, var(--vb) 40%, #0b0b12); box-shadow: inset 0 0 0 5px var(--vb); }
+@keyframes ver-pulse { 50% { filter: drop-shadow(0 0 4px var(--vb)) drop-shadow(0 0 24px var(--vb)); } }
+
+/* ── Плавная смена содержимого и вспышка при переключении ── */
+.swap { transition: opacity .2s, filter .2s, transform .2s; }
+.swap.out { opacity: 0; filter: blur(4px); transform: translateY(4px); }
+#flash {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 99;
+  background: radial-gradient(circle at 50% 30%, rgba(155,77,255,.55), transparent 70%);   /* цвет по умолчанию; у версий свой: #flash.<id> */
+}
+#flash.go { animation: flash-fade .8s ease-out; }
+@keyframes flash-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Если у человека отключены анимации */
+@media (prefers-reduced-motion: reduce) {
+  .ver-btn, .ver-btn *, #flash { transition-duration: .01s !important; animation: none !important; }
+}

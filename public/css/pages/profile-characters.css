@@ -1,0 +1,4 @@
+/* ===== ПЕРСОНАЖИ В ПРОФИЛЕ ===== */
+.profile-chars { margin-top: 28px; }
+.profile-chars h2 { margin: 0 0 4px; font-size: 20px; }
+.profile-chars .avatar { width: 52px; height: 52px; font-size: 22px; }

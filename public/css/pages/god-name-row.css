@@ -1,0 +1,3 @@
+/* --- Страница анкеты (god.html): имя + кнопка в одной строке --- */
+.name-row { display: flex; align-items: center; gap: 16px; }
+.name-row h1 { margin: .67em 0; }

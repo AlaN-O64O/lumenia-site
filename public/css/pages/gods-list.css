@@ -1,0 +1,20 @@
+/* ===== СПИСОК БОГОВ ===== */
+.god-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.god {
+  display: flex; align-items: center; gap: 16px;
+  background: var(--panel); border-radius: var(--radius); padding: 14px;
+}
+.god:hover { background: var(--panel-hover); }
+.avatar {
+  width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  background: var(--accent); display: grid; place-items: center; font-size: 26px;
+}
+.god-name { font-weight: 700; font-size: 18px; }
+.god-title { color: var(--accent); font-size: 14px; }
+.god-quote { color: var(--muted); font-style: italic; margin-top: 4px; }
+
+.god { overflow: hidden; }
+.god-main { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+.god-main::after { content: ""; position: absolute; inset: 0; }   /* вся строка остаётся кликабельной */
+
+.god.pinned { box-shadow: inset 0 0 0 1px rgba(255,209,102,.45); }

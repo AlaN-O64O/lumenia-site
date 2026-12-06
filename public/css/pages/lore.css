@@ -1,0 +1,22 @@
+/* ===== ЛОР: ВРЕМЕННАЯ ЛИНИЯ ===== */
+.timeline {
+  position: relative; margin-left: 14px; padding-left: 22px;
+  border-left: 2px solid var(--panel-hover);
+}
+.t-entry {
+  position: relative; background: var(--panel);
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+}
+.t-entry::before {
+  content: ""; position: absolute; left: -30px; top: 18px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 4px var(--bg);
+}
+.t-entry.hidden-entry { opacity: .5; }
+.t-meta { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.t-title { font-weight: 700; font-size: 18px; margin-bottom: 6px; }
+.t-actions { margin-top: 10px; display: flex; gap: 14px; font-size: 14px; }
+.t-actions a { cursor: pointer; }
+
+/* текст записи не может вылезти за свои границы */
+.ql-snow .ql-editor.view-only { overflow: hidden; }

@@ -1,0 +1,19 @@
+/* ===== АДМИН-ЭЛЕМЕНТЫ И ФОРМА ===== */
+.btn-link {
+  display: inline-block; background: var(--accent); color: var(--on-accent, #fff);
+  border-radius: 8px; padding: 8px 14px; font-size: 15px;
+}
+.toolbar { display: flex; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+.god.archived { opacity: .55; }
+.note {
+  background: var(--panel); border-left: 3px solid var(--muted);
+  padding: 8px 12px; border-radius: 8px; margin-top: 12px; color: var(--muted);
+}
+textarea {
+  width: 100%; min-height: 90px; padding: 10px; margin-top: 4px;
+  border-radius: 8px; border: none; font-size: 16px;
+  font-family: var(--font); resize: vertical;
+}
+.form-field { margin-top: 14px; }
+.form-field label { color: var(--accent); font-weight: 700; }
+.form-field input { margin-top: 4px; }

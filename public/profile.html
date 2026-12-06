@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Профиль — Lumenia</title>
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <p id="msg" class="hidden"></p>
+
+    <div id="profile" class="hidden">
+      <div id="ava" class="profile-ava"></div>
+
+      <h1 id="nickTitle"></h1>
+      <div id="roleLabel" class="muted"></div>
+      <div id="sinceLabel" class="muted"></div>
+      <a id="tgLink" class="tg-link hidden" target="_blank" rel="noopener"></a>
+
+      <!-- Свой профиль: просто просмотр. Правка профиля и смена пароля спрятаны за одной кнопкой -->
+      <div id="ownView" class="hidden">
+        <div class="form-field">
+          <label>О себе</label>
+          <div id="ownBioText" class="field-text"></div>
+        </div>
+        <div class="toolbar">
+          <button id="settingsBtn">Изменить профиль и пароль</button>
+          <a id="adminLink" class="btn-link hidden" href="admin.html">Админ-панель</a>
+          <button id="logoutBtn" class="ghost">Выйти из аккаунта</button>
+        </div>
+      </div>
+
+      <div id="settings" class="profile-chars hidden">
+        <h2>Изменить профиль</h2>
+        <button id="uploadAva" class="ghost small hidden">Загрузить аватарку</button>
+        <div id="ownEdit" class="hidden">
+          <div class="form-field">
+            <label>Имя на сайте</label>
+            <input id="nickInput" maxlength="24" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label>Telegram (юзернейм, можно со ссылкой или @; по желанию)</label>
+            <input id="tgInput" maxlength="60" placeholder="например, durov" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label>О себе</label>
+            <textarea id="bio" maxlength="500" placeholder="Пара слов о себе (до 500 символов)"></textarea>
+          </div>
+          <div class="toolbar">
+            <button id="saveBtn">Сохранить</button>
+          </div>
+        </div>
+      <section id="security" class="hidden">
+        <h2>Смена пароля</h2>
+        <div class="form-field">
+          <label>Текущий пароль</label>
+          <input id="oldPass" type="password" autocomplete="current-password">
+        </div>
+        <div class="form-field">
+          <label>Новый пароль (не короче 8 символов)</label>
+          <input id="newPass1" type="password" autocomplete="new-password">
+        </div>
+        <div class="form-field">
+          <label>Повтори новый пароль</label>
+          <input id="newPass2" type="password" autocomplete="new-password">
+        </div>
+        <div class="toolbar"><button id="passBtn">Сменить пароль</button></div>
+        <div id="passStatus" class="muted"></div>
+      </section>
+      </div>
+
+      <div id="otherBio" class="hidden">
+        <div class="form-field">
+          <label>О себе</label>
+          <div id="bioText" class="field-text"></div>
+        </div>
+        <a id="backLink" class="muted" href="#">← Назад</a>
+      </div>
+
+      <div id="status" class="muted"></div>
+
+      <section id="chars" class="profile-chars hidden">
+        <h2 id="charsTitle"></h2>
+        <div id="charsList" class="god-list"></div>
+      </section>
+
+      <section id="members" class="profile-chars hidden">
+        <h2 id="membersTitle">Участники</h2>
+        <div id="membersList" class="member-list"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module" src="js/pages/profile.js"></script>
+</body>
+</html>

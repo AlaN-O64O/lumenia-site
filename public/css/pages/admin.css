@@ -1,0 +1,25 @@
+/* ===== АДМИН-ПАНЕЛЬ ===== */
+select {
+  width: 100%; padding: 10px; margin-top: 4px; border-radius: 8px;
+  border: none; font-size: 16px; font-family: var(--font);
+}
+#creds { white-space: pre-wrap; }
+.user-row {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--panel); border-radius: var(--radius); padding: 10px 14px;
+}
+.user-row:hover { background: var(--panel-hover); }
+.user-row .hdr-avatar { width: 44px; height: 44px; }
+.user-row .u-main { flex: 1; min-width: 0; }
+.user-row .u-nick { font-weight: 700; }
+.user-row .u-login { color: var(--muted); font-size: 13px; }
+.user-row .u-role { color: var(--accent); font-size: 14px; }
+.user-row .u-date { color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+/* ===== ВЛАДЕЛЬЦЫ ПЕРСОНАЖА ===== */
+.checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.check {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  background: var(--panel); padding: 6px 12px; border-radius: 20px;
+}
+.check input { width: auto; margin: 0; }

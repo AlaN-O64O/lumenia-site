@@ -1,0 +1,8 @@
+/* ===== СТРАНИЦЫ ===== */
+.container { max-width: 800px; margin: 0 auto; padding: 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 24px; }
+.card {
+  background: var(--panel); border-radius: var(--radius);
+  padding: 28px 20px; text-align: center; font-size: 20px;
+}
+.card:hover { background: var(--panel-hover); color: var(--accent); }

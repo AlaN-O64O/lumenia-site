@@ -1,0 +1,16 @@
+/* ===== КОЛОКОЛЬЧИК: ЗАМЕТНЫЙ СЧЁТЧИК ===== */
+.bell-dot {
+  top: 0; right: -2px; width: auto; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--accent); color: var(--on-accent, #fff);
+  font-size: 11px; font-weight: 700; line-height: 1;
+  display: grid; place-items: center; box-shadow: 0 0 0 2px var(--panel);
+}
+.bell.has-new { color: var(--accent); }
+.bell.has-new svg { animation: bell-ring 1.6s ease 1; transform-origin: 50% 0; }
+@keyframes bell-ring {
+  0%, 50%, 100% { transform: rotate(0); }
+  10% { transform: rotate(14deg); }
+  20% { transform: rotate(-12deg); }
+  30% { transform: rotate(9deg); }
+  40% { transform: rotate(-6deg); }
+}

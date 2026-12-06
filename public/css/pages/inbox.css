@@ -1,0 +1,31 @@
+/* ===== УВЕДОМЛЕНИЯ-СООБЩЕНИЯ ===== */
+.inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.msg-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.msg {
+  display: flex; align-items: center; gap: 14px; cursor: pointer;
+  background: var(--panel); border-radius: var(--radius); padding: 14px 16px;
+  transition: background .15s, transform .15s;
+}
+.msg:hover { background: var(--panel-hover); transform: translateY(-1px); }
+.msg-icon {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 20px; background: var(--panel-hover);
+}
+.msg-body { flex: 1; min-width: 0; }
+.msg-title { font-weight: 500; }
+.msg-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.msg-meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.msg.unread { box-shadow: inset 3px 0 0 var(--accent); }
+.msg.unread .msg-title { font-weight: 800; }
+.msg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.msg.dim { opacity: .6; }
+.empty-state { text-align: center; color: var(--muted); padding: 40px 0; }
+.empty-state .big-icon { font-size: 40px; display: block; margin-bottom: 8px; }
+
+/* ===== ВКЛАДКИ АДМИН-ПАНЕЛИ ===== */
+.admin-tabs { display: flex; gap: 8px; margin: 12px 0 8px; border-bottom: 1px solid var(--panel-hover); }
+.atab {
+  background: transparent; color: var(--muted); border-radius: 0;
+  border-bottom: 2px solid transparent; padding: 10px 16px;
+}
+.atab.active { color: var(--text); border-bottom-color: var(--accent); }

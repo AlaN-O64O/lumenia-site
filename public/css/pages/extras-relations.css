@@ -1,0 +1,25 @@
+/* ===== ДОП. СВЕДЕНИЯ ===== */
+.x-list { display: flex; flex-direction: column; gap: 14px; }
+.x-card {
+  position: relative; background: var(--panel);
+  border-radius: var(--radius); padding: 14px 16px;
+}
+.x-card.hidden-entry { opacity: .5; }
+.kind-badge {
+  display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 10px;
+  background: var(--panel-hover); color: var(--accent); margin-bottom: 8px;
+}
+
+/* ===== ОТНОШЕНИЯ ===== */
+.rel-head {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 17px; margin-bottom: 8px;
+}
+.rel-head:hover { color: var(--accent); }
+.rel-head .owner-ava { width: 36px; height: 36px; font-size: 16px; }
+.x-card .badge { margin-left: 8px; }
+
+/* --- Отношения: адресат, статус и название записи — одна строка, не «съезжают» --- */
+.rel-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.rel-top .rel-head { margin-bottom: 0; }
+.rel-top .kind-badge, .rel-top .badge { margin: 0; }

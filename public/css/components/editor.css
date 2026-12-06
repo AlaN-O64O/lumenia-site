@@ -1,0 +1,18 @@
+/* ===== РЕДАКТОР АНКЕТЫ ===== */
+.ql-toolbar.ql-snow {
+  background: #e9e4f2; border: none; border-radius: 8px 8px 0 0; margin-top: 4px;
+  position: sticky; top: 56px; z-index: 5;
+}
+.ql-container.ql-snow {
+  background: var(--panel); border: 1px solid var(--panel-hover);
+  border-radius: 0 0 8px 8px; font-family: var(--font); font-size: 16px; color: var(--text);
+}
+#quill .ql-editor { min-height: 360px; }
+.ql-editor.ql-blank::before { color: var(--muted); }
+.ql-snow .ql-editor a { color: var(--accent); }
+
+/* Показ готовой анкеты на странице персонажа */
+.ql-snow .ql-editor.view-only {
+  height: auto; overflow: visible; padding: 0;
+  color: var(--text); font-size: 16px; line-height: 1.6;
+}

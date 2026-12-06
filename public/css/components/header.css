@@ -1,0 +1,10 @@
+/* ===== ШАПКА ===== */
+#site-header {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px;
+  padding: 14px 24px; background: var(--panel);
+  position: sticky; top: 0; z-index: 10;
+}
+.logo { font-size: 22px; font-weight: 700; color: var(--accent); }
+#site-header nav { display: flex; gap: 18px; flex: 1; }
+#site-header nav a:hover { color: var(--accent); }
+.account { display: flex; align-items: center; gap: 10px; }

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Персонаж — Lumenia</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css">
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <p id="notFound" class="hidden">Персонаж не найден.</p>
+
+    <div id="page" class="hidden">
+      <div id="gallery" class="stack">
+        <div id="stage" class="stage"></div>
+        <button id="prev" class="nav prev">‹</button>
+        <button id="next" class="nav next">›</button>
+        <div id="counter" class="counter"></div>
+      </div>
+
+          <div class="name-row"><h1 id="name"></h1><span id="verSlot"></span></div>
+      <div id="title" class="god-title"></div>
+      <div id="quote" class="god-quote"></div>
+      <div id="ownersLine" class="owners-line hidden"></div>
+      <div id="archiveNote" class="note hidden">Эта анкета в архиве, её видят только админы.</div>
+      <div class="toolbar">
+        <a id="editBtn" class="btn-link hidden">Редактировать</a>
+        <a id="requestBtn" class="btn-link hidden">Предложить правку анкеты</a>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active">Анкета</button>
+        <button class="tab">Лор</button>
+        <button class="tab">Отношения</button>
+        <button class="tab">Доп. сведения</button>
+      </div>
+
+      <div id="pager" class="pager">
+        <section class="panel">
+          <div class="ql-snow"><div id="anketaView" class="ql-editor view-only"></div></div>
+        </section>
+
+        <section class="panel">
+          <div id="loreBar" class="toolbar hidden">
+            <a id="addLore" class="btn-link">+ Добавить запись</a>
+          </div>
+          <div id="loreList" class="timeline"></div>
+        </section>
+
+        <section class="panel">
+          <div id="relBar" class="toolbar hidden">
+            <a id="addRel" class="btn-link">+ Добавить отношения</a>
+          </div>
+          <div id="relList" class="x-list"></div>
+        </section>
+
+        <section class="panel">
+          <div id="extraBar" class="toolbar hidden">
+            <a id="addExtra" class="btn-link">+ Добавить запись</a>
+          </div>
+          <div id="extraList" class="x-list"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="js/pages/god/index.js"></script>
+</body>
+</html>

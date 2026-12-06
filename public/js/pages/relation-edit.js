@@ -1,0 +1,139 @@
+// Страница relation-edit.html
+import { userReady } from "../core/header.js";
+import { db } from "../core/firebase.js";
+import { pushNotice, adminUids } from "../core/notify.js";
+import { collection, doc, getDoc, getDocs, query, where, writeBatch, serverTimestamp } from "../core/sdk/firestore.js";
+import { $ } from "../lib/dom.js";
+import { createAnketaEditor } from "../lib/editor.js";
+import { loadFonts } from "../lib/fonts.js";
+import { cleanHtml } from "../lib/sanitize.js";
+import { parseVer, entryFlag } from "../versions/engine.js";
+
+const setStatus = (text) => { $("uploadStatus").textContent = text; };
+loadFonts();
+
+const params = new URLSearchParams(location.search);
+const entryVersion = parseVer(params.get("v"));   // версия, в которую попадёт новая запись (&v=…)
+const charId = params.get("char");
+const relId = params.get("id");
+$("cancel").href = "god.html?id=" + charId + "&tab=relations";
+
+const me = await userReady;
+
+// Персонаж, откуда исходят отношения, и (при правке) сама запись
+let ch = null, entry = null;
+try {
+  if (charId) {
+    const s = await getDoc(doc(db, "characters", charId));
+    if (s.exists()) ch = s.data();
+  }
+  if (ch && relId) {
+    const s = await getDoc(doc(db, "characters", charId, "relations", relId));
+    if (s.exists()) entry = s.data();
+  }
+} catch (e) { /* нет доступа */ }
+
+const isAdmin = me.isAdmin;
+const isOwner = !!ch && !!me.user && (ch.ownerUids || []).includes(me.user.uid);
+const allowed = !!ch && !!me.user && (isAdmin || isOwner) &&
+  (!relId || (entry && (isAdmin || entry.authorUid === me.user.uid)));
+
+if (!allowed) {
+  $("denied").classList.remove("hidden");
+} else {
+  $("editor").classList.remove("hidden");
+  $("heading").textContent = (relId ? "Правка отношений" : "Новые отношения") + " · " + ch.name;
+  $("hint").textContent = relId
+    ? "Если ты не играешь адресатом, после правки отношения снова уйдут на ответ его владельцу."
+    : "Если ты играешь и тем персонажем, к которому привязываешь отношения, они появятся сразу. Иначе заявка уйдёт его владельцу.";
+  $("title").value = entry ? entry.title || "" : "";
+
+  // Список возможных адресатов (неархивные, кроме самого себя)
+  const snap = await getDocs(query(collection(db, "characters"), where("archived", "==", false)));
+  const targets = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((t) => t.id !== charId)
+    .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+  const sel = $("target");
+  if (relId) {
+    const o = document.createElement("option");
+    o.value = entry.toId;
+    o.textContent = entry.toName || "персонаж";
+    sel.append(o);
+    sel.disabled = true;
+  } else {
+    for (const t of targets) {
+      const o = document.createElement("option");
+      o.value = t.id;
+      o.textContent = t.name;
+      sel.append(o);
+    }
+  }
+
+  const quill = createAnketaEditor("#quill", setStatus);
+  if (entry) quill.clipboard.dangerouslyPasteHTML(cleanHtml(entry.html));
+
+  $("saveBtn").onclick = async () => {
+    $("error").textContent = "";
+    const empty = quill.getText().trim() === "" && !quill.root.querySelector("img");
+    if (empty) { $("error").textContent = "Опиши отношения."; return; }
+    if (!relId && !sel.value) { $("error").textContent = "Выбери персонажа."; return; }
+
+    const html = cleanHtml(quill.root.innerHTML);
+    const title = $("title").value.trim();
+
+    $("saveBtn").disabled = true;
+    try {
+      const toId = relId ? entry.toId : sel.value;
+      // адресат: имя, аватарка, владельцы
+      const found = targets.find((t) => t.id === toId);
+      const toName = relId ? entry.toName : found.name;
+      const toAvatar = found ? found.avatar || "" : (entry ? entry.toAvatar || "" : "");
+      const targetOwners = found ? found.ownerUids || [] : [];
+      const ownsTarget = targetOwners.includes(me.user.uid);
+
+      const batch = writeBatch(db);
+      let relRef, status, notify;
+
+      if (relId) {
+        relRef = doc(db, "characters", charId, "relations", relId);
+        status = isAdmin ? entry.status : (ownsTarget ? "approved" : "pending");
+        notify = !isAdmin && !ownsTarget && entry.status !== "pending";
+        batch.update(relRef, { title, html, status, updatedAt: serverTimestamp() });
+      } else {
+        relRef = doc(collection(db, "characters", charId, "relations"));
+        const auto = isAdmin || ownsTarget;
+        status = auto ? "approved" : "pending";
+        notify = !auto;
+        batch.set(relRef, {
+          ...entryFlag(entryVersion),
+          toId, toName, toAvatar, title, html, status,
+          author: me.nick,
+          authorUid: me.user.uid,
+          createdAt: serverTimestamp()
+        });
+      }
+
+      if (notify) {
+        const req = {
+          id: relRef.id, charId, charName: ch.name,
+          authorNick: me.nick, toId, toName
+        };
+        // себе: «подана», владельцам адресата (или админам, если их нет): «новая заявка»
+        pushNotice(batch, db, me.user.uid, "relation_sent", req, me);
+        const recipients = targetOwners.length ? targetOwners : await adminUids(db);
+        for (const uid of recipients) {
+          pushNotice(batch, db, uid, "relation_new", req, me);
+        }
+      }
+
+      await batch.commit();
+      location.href = "god.html?id=" + charId + "&tab=relations" + (entryVersion ? "&v=" + entryVersion : "");
+    } catch (e) {
+      $("error").textContent = "Не удалось сохранить: " + e.message;
+      $("saveBtn").disabled = false;
+    }
+  };
+}
+  

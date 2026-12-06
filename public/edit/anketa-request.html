@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Правка анкеты — Lumenia</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css">
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <p id="denied" class="hidden"></p>
+
+    <div id="editor" class="hidden">
+      <h1 id="heading"></h1>
+      <p class="muted">Правь анкету как обычно. На сайт изменения попадут только после проверки админом.</p>
+
+      <div class="form-field">
+        <label>Анкета</label>
+        <div id="quill"></div>
+      </div>
+
+      <div class="form-field">
+        <label>Что ты поменял(а) (необязательно)</label>
+        <textarea id="comment" maxlength="500" placeholder="Коротко, чтобы админу было проще проверить"></textarea>
+      </div>
+
+      <div id="uploadStatus" class="muted"></div>
+
+      <div class="toolbar">
+        <button id="sendBtn">Отправить на проверку</button>
+        <a id="cancel" class="muted" href="#">Отмена</a>
+      </div>
+      <div id="error"></div>
+    </div>
+  </main>
+
+  <script type="module" src="js/pages/anketa-request.js"></script>
+</body>
+</html>

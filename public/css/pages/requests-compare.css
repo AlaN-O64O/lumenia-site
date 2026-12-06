@@ -1,0 +1,30 @@
+/* ===== ПРОВЕРКА ЗАЯВОК: прежняя и изменённая анкеты ===== */
+/* Телефон: два отдельных блока друг под другом, у каждого своя цветная рамка и заголовок,
+   между ними разделитель-стрелка. Старая — красноватая, новая — зелёная. */
+.compare { display: flex; flex-direction: column; gap: 0; margin: 6px 0 4px; }
+.compare-col {
+  border: 2px solid var(--line, #4a3d6b); border-radius: 14px; padding: 12px 14px 14px;
+  background: rgba(255,255,255,.02);
+}
+.compare-col h3 { margin: 0 0 10px; font-size: 15px; letter-spacing: .02em; }
+.compare-col:first-child { border-color: #a4485a; }
+.compare-col:first-child h3 { color: #ff9aa9; }
+.compare-col:last-child { border-color: #3f9e6a; }
+.compare-col:last-child h3 { color: #7fe0a8; }
+.compare-col + .compare-col { margin-top: 38px; position: relative; }
+.compare-col + .compare-col::before {
+  content: "▼ после правки"; position: absolute; top: -30px; left: 0; right: 0; text-align: center;
+  color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+}
+
+/* Компьютер: окно шире, прежняя слева, изменённая справа, листаются вместе */
+@media (min-width: 900px) {
+  .modal-box.big:has(.compare) { width: min(1500px, 96vw); }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .compare-col + .compare-col { margin-top: 0; }
+  .compare-col + .compare-col::before { content: none; }
+  .compare-col h3 {
+    position: sticky; top: -24px; z-index: 2; margin: -12px -14px 12px; padding: 12px 14px 10px;
+    background: var(--panel-solid, var(--panel)); border-radius: 12px 12px 0 0; border-bottom: 1px solid currentColor;
+  }
+}

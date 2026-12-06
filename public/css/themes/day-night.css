@@ -1,0 +1,161 @@
+/* Темы: ночь и день, обои с небом */
+/* ══════════════════════════════════════════════════════════════════════
+   ТЕМЫ: НОЧЬ (по умолчанию) и ДЕНЬ
+   Тема стоит атрибутом data-theme на <html> (его ставит theme.js). Все цвета сайта берутся из переменных ниже,
+   поэтому чтобы поменять оттенки, правь только их.
+   ══════════════════════════════════════════════════════════════════════ */
+:root {
+  color-scheme: dark;
+  --bg: #050a1a;                       /* запасной цвет за обоями */
+  --panel: rgba(13, 21, 46, .82);      /* шапка, карточки, окна (чуть прозрачные, чтобы было видно небо) */
+  --panel-solid: #0d152e;              /* то же, но непрозрачное (окна, липкие заголовки) */
+  --panel-hover: rgba(28, 42, 84, .92);
+  --accent: #8fb8ff;                   /* ночью — лунный голубой */
+  --on-accent: #06102a;                /* цвет текста на кнопках */
+  --text: #e9effd;
+  --muted: #9fb1d8;
+  --field: rgba(6, 12, 30, .75);       /* поля ввода */
+  --card-line: #2c3e72;                /* рамки карточек */
+  --cloud-a: #d3def5; --cloud-b: #8ca1cd; --cloud-k: .5;
+  --cloud-glow: rgba(170, 200, 255, .28);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fff4cc;
+  --panel: rgba(255, 255, 255, .84);
+  --panel-solid: #fffdf5;
+  --panel-hover: rgba(255, 246, 214, .96);
+  --accent: #c96a05;                   /* днём — тёплое золото */
+  --on-accent: #ffffff;
+  --text: #3b2a08;
+  --muted: #8a6a2c;
+  --field: #ffffff;
+  --card-line: #efcd78;
+  --cloud-a: #fffef6; --cloud-b: #ffeaae; --cloud-k: 1;
+  --cloud-glow: rgba(255, 190, 60, .4);
+}
+
+/* Фон и шапка */
+body { background: var(--bg); color: var(--text); }
+#site-header { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--card-line); }
+.card, .god, .msg { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal-box { background: var(--panel-solid); color: var(--text); }
+.card, .msg { border: 1px solid var(--card-line); }
+.god-card:not(.ver-on) { --line: var(--card-line); }
+
+/* Поля ввода под цвета темы */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea, select {
+  background: var(--field); color: var(--text); border: 1px solid var(--card-line);
+}
+::placeholder { color: var(--muted); opacity: .75; }
+button { color: var(--on-accent, #fff); }
+button.ghost { color: var(--muted); }
+.avatar, .owner-ava, .hdr-avatar { color: var(--on-accent); }
+
+/* Кнопка темы в шапке: днём показывает солнце, ночью — луну */
+.theme-btn {
+  width: 36px; height: 36px; padding: 0; display: grid; place-items: center; flex: none;
+  background: transparent; color: var(--text); border: 1px solid var(--card-line); border-radius: 50%;
+  transition: transform .3s, background .2s, border-color .2s;
+}
+.theme-btn:hover { background: var(--panel-hover); border-color: var(--accent); transform: rotate(18deg); }
+.theme-btn .i-sun { display: none; color: #d98a00; }
+.theme-btn .i-moon { color: #cfe0ff; }
+:root[data-theme="light"] .theme-btn .i-sun { display: block; }
+:root[data-theme="light"] .theme-btn .i-moon { display: none; }
+
+/* Днём правим то, что было подобрано под тёмный фон */
+:root[data-theme="light"] .ql-toolbar.ql-snow { background: #fff1c9; }
+:root[data-theme="light"] .pin-btn { color: #f6eccc; }
+:root[data-theme="light"] .compare-col:first-child h3 { color: #b3263f; }
+:root[data-theme="light"] .compare-col:last-child h3 { color: #1f7a4a; }
+:root[data-theme="light"] .compare-col { background: rgba(255, 255, 255, .5); }
+:root[data-theme="light"] #error { color: #c0392b; }
+
+/* Плавная смена цветов при нажатии на кнопку темы (включается на 0,6 с) */
+html.theming *:not(#sky):not(#sky *) {
+  transition: background-color .5s ease, color .5s ease, border-color .5s ease, fill .5s ease, stroke .5s ease !important;
+}
+
+/* ───── ОБОИ (#sky строит theme.js) ───── */
+#sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+body.infected-page #sky, body.fusion-page #sky { display: none; }   /* на заражённых страницах свой фон */
+#sky .l { position: absolute; inset: 0; transition: opacity 1.1s ease; }
+#sky .l-night {
+  background:
+    radial-gradient(70% 45% at 14% 18%, rgba(80, 120, 210, .30), transparent 70%),
+    radial-gradient(60% 40% at 88% 72%, rgba(40, 90, 180, .24), transparent 70%),
+    linear-gradient(180deg, #01030a 0%, #071030 48%, #10234f 100%);
+  opacity: 1;
+}
+#sky .l-day {
+  background:
+    radial-gradient(65% 55% at 82% 8%, rgba(255, 232, 140, .95), transparent 70%),
+    radial-gradient(70% 40% at 10% 100%, rgba(255, 214, 110, .55), transparent 70%),
+    linear-gradient(180deg, #fffef7 0%, #fff4c6 45%, #ffe08a 100%);
+  opacity: 0;
+}
+:root[data-theme="light"] #sky .l-day { opacity: 1; }
+:root[data-theme="light"] #sky .l-night { opacity: 0; }
+
+/* звёзды */
+#sky .stars { position: absolute; inset: 0; opacity: 1; transition: opacity 1.1s ease; }
+:root[data-theme="light"] #sky .stars { opacity: 0; }
+#sky .stars i {
+  position: absolute; border-radius: 50%; background: #fff; opacity: var(--o);
+  box-shadow: 0 0 5px 1px rgba(190, 215, 255, .7); animation: twinkle var(--d) ease-in-out var(--dl) infinite;
+}
+@keyframes twinkle { 50% { opacity: calc(var(--o) * .25); transform: scale(.7); } }
+
+/* солнце (день) и луна (ночь) выезжают по очереди */
+#sky .sun, #sky .moon {
+  position: absolute; aspect-ratio: 1; border-radius: 50%;
+  transition: opacity 1.1s ease, transform 1.4s cubic-bezier(.2, .8, .2, 1);
+}
+#sky .sun { top: 6vh; right: 7vw; width: clamp(110px, 17vw, 200px); opacity: 0; transform: translateY(70px) scale(.7); }
+#sky .sun::before {            /* лучи медленно вращаются */
+  content: ""; position: absolute; inset: -75%; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 214, 90, .45) 0 4deg, transparent 4deg 14deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 62%); mask-image: radial-gradient(circle, #000 18%, transparent 62%);
+  animation: sky-spin 120s linear infinite;
+}
+#sky .sun::after {             /* диск с золотым свечением */
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fffef2 0 24%, #ffe680 58%, #ffb91f 100%);
+  box-shadow: 0 0 50px 24px rgba(255, 205, 70, .6), 0 0 150px 70px rgba(255, 224, 130, .45);
+}
+:root[data-theme="light"] #sky .sun { opacity: 1; transform: none; }
+@keyframes sky-spin { to { transform: rotate(360deg); } }
+
+#sky .moon {
+  top: 7vh; right: 10vw; width: clamp(80px, 11vw, 130px); opacity: 1;
+  background:
+    radial-gradient(circle at 63% 30%, rgba(130, 150, 195, .38) 0 9%, transparent 10%),
+    radial-gradient(circle at 36% 62%, rgba(130, 150, 195, .32) 0 13%, transparent 14%),
+    radial-gradient(circle at 70% 70%, rgba(130, 150, 195, .3) 0 7%, transparent 8%),
+    radial-gradient(circle at 34% 30%, #fbfdff 0 28%, #dae4f7 62%, #a9bbdf 100%);
+  box-shadow: 0 0 36px 12px rgba(175, 205, 255, .38), 0 0 130px 55px rgba(120, 160, 255, .24);
+  animation: moon-float 9s ease-in-out infinite;
+}
+:root[data-theme="light"] #sky .moon { opacity: 0; transform: translateY(-80px) scale(.7); animation: none; }
+@keyframes moon-float { 50% { translate: 0 -8px; } }
+
+/* облака: днём золотистые и яркие, ночью серебристые и бледные */
+#sky .cloud {
+  position: absolute; left: -36vw; opacity: calc(var(--o) * var(--cloud-k));
+  filter: drop-shadow(0 8px 16px var(--cloud-glow));
+  animation: drift var(--t) linear var(--dl) infinite; transition: opacity 1.1s ease;
+}
+#sky .cloud svg { display: block; width: 100%; height: auto; }
+#sky .cloud .b { fill: var(--cloud-b); }
+#sky .cloud .a { fill: var(--cloud-a); }
+@keyframes drift { to { transform: translateX(160vw); } }
+
+@media (max-width: 600px) {
+  #sky .sun { top: 9vh; right: 4vw; }
+  #sky .moon { top: 9vh; right: 6vw; }
+  #sky .cloud { width: 60vw !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sky *, #sky *::before { animation: none !important; }
+}

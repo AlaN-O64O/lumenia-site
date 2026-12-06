@@ -1,0 +1,128 @@
+/* ══════════════════════════════════════════════════════════════════════
+   ЗАРАЖЕНИЕ (id: infected) — всё оформление заражённой версии: фиолетовая тема,
+   кнопка-звезда с шипами, трещины (в строке, в карточке, в углу записей, на фоне страницы).
+   JS-часть: js/versions/infection/ · регистрация: js/config/character-features.js
+   Класс .infected вешается на #page, строку .god и карточку .god-card, а body.infected-page — на <body>.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* --- Цвета заражённого режима (всегда тёмные, в любой теме сайта) --- */
+body.infected-page, .infected {
+  --bg: #0b0614; --panel: #1a1030; --panel-solid: #1a1030; --panel-hover: #2a1850;
+  --accent: #8b3dff; --on-accent: #fff; --text: #eeeaf5; --muted: #b69be8;
+  --field: rgba(10, 6, 24, .75); --card-line: #4a2a85; color-scheme: dark;
+}
+.infected { color: var(--text); }
+
+/* --- Кнопка: звезда в круге, при включении обрастает шипами --- */
+.ver-btn.thorn-btn { filter: drop-shadow(0 0 4px rgba(169,139,232,.35)); }
+.thorn-btn .halo { background: radial-gradient(circle, rgba(8,2,18,.95) 28%, rgba(40,8,80,.5) 55%, transparent 72%); }
+.thorn-btn .face { fill: #1c1233; stroke: #a98be8; stroke-width: 2.5; transition: stroke .5s, stroke-width .5s; }
+.thorn-btn .star { fill: #a98be8; transition: fill .5s; }
+.thorn-btn .core { fill: #1c1233; stroke: #a98be8; stroke-width: 3; transition: stroke .5s; }
+.thorn-btn .gleam { fill: none; stroke: #fff; stroke-opacity: .4; stroke-width: 2; stroke-linecap: round; }
+.thorn-btn .thorns {
+  fill: #8b3dff; opacity: 0; transform-origin: 50px 50px; transform: scale(.4) rotate(-20deg);
+  transition: opacity .45s, transform .6s cubic-bezier(.2,1.4,.4,1);
+}
+.ver-btn.thorn-btn.on { filter: drop-shadow(0 0 8px #8b3dff) drop-shadow(0 0 16px rgba(139,61,255,.75)); animation: infect-pulse 2.6s ease-in-out infinite; }
+.thorn-btn.on .face { stroke: #9b4dff; stroke-width: 6; }
+.thorn-btn.on .star { fill: #9b4dff; }
+.thorn-btn.on .core { stroke: #9b4dff; }
+.thorn-btn.on .thorns { opacity: 1; transform: none; }
+@keyframes infect-pulse {
+  50% { filter: drop-shadow(0 0 4px #8b3dff) drop-shadow(0 0 22px rgba(139,61,255,.95)); }
+}
+
+/* --- Трещины («прорастают» анимацией grow). Лежат ЗА содержимым (z-index:-1),
+       поэтому родителю нужен isolation: isolate --- */
+.cracks {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
+  opacity: 0; fill: none; stroke: #9b4dff; stroke-linecap: round;
+  filter: drop-shadow(0 0 3px #8b3dff); transition: opacity .5s;
+}
+.cracks path { stroke-dasharray: 1; }
+.infected .cracks { opacity: 1; }
+.infected .cracks path { animation: grow 1.4s ease-out both; }
+.infected .cracks path:nth-child(1) { animation-delay: 0.00s; }
+.infected .cracks path:nth-child(2) { animation-delay: 0.12s; }
+.infected .cracks path:nth-child(3) { animation-delay: 0.24s; }
+.infected .cracks path:nth-child(4) { animation-delay: 0.36s; }
+.infected .cracks path:nth-child(5) { animation-delay: 0.48s; }
+.infected .cracks path:nth-child(6) { animation-delay: 0.60s; }
+.infected .cracks path:nth-child(7) { animation-delay: 0.72s; }
+.infected .cracks path:nth-child(8) { animation-delay: 0.84s; }
+.infected .cracks path:nth-child(9) { animation-delay: 0.96s; }
+.infected .cracks path:nth-child(10) { animation-delay: 1.08s; }
+.infected .cracks path:nth-child(11) { animation-delay: 1.20s; }
+@keyframes grow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.god, .t-entry, .x-card { position: relative; isolation: isolate; }
+
+/* В строке списка трещины только справа, под подписью их нет */
+.god .cracks { -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 90%); mask-image: linear-gradient(90deg, transparent 45%, #000 90%); }
+/* В карточках — только маленькая трещинка в углу, текст на чистом фоне */
+.cracks.corner {
+  left: auto; right: 0; top: 0; width: 90px; height: 90px;
+  -webkit-mask-image: radial-gradient(circle at 100% 0, #000 25%, transparent 75%);
+  mask-image: radial-gradient(circle at 100% 0, #000 25%, transparent 75%);
+}
+
+/* --- Трещины на заднем фоне страницы, только по краям экрана --- */
+#bgc {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
+  opacity: 0; fill: none; stroke: #7a2ee0; stroke-linecap: round; stroke-width: 2;
+  filter: drop-shadow(0 0 4px #8b3dff); transition: opacity .6s;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 26%, transparent 74%, #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, transparent 26%, transparent 74%, #000 100%);
+}
+#bgc path { stroke-dasharray: 1; }
+.infected-page #bgc { opacity: .9; }
+.infected-page #bgc path { animation: grow 2s ease-out both; }
+.infected-page #bgc path:nth-child(1) { animation-delay: 0.00s; }
+.infected-page #bgc path:nth-child(2) { animation-delay: 0.15s; }
+.infected-page #bgc path:nth-child(3) { animation-delay: 0.30s; }
+.infected-page #bgc path:nth-child(4) { animation-delay: 0.45s; }
+.infected-page #bgc path:nth-child(5) { animation-delay: 0.60s; }
+.infected-page #bgc path:nth-child(6) { animation-delay: 0.75s; }
+.infected-page #bgc path:nth-child(7) { animation-delay: 0.90s; }
+.infected-page #bgc path:nth-child(8) { animation-delay: 1.05s; }
+@media (max-width: 600px) { .infected-page #bgc { opacity: .45; } }
+
+/* --- Строка бога в списке (gods.html) --- */
+.god.infected {
+  background: linear-gradient(90deg, #241046, #170c2b);
+  box-shadow: inset 0 0 0 1px #6d28d9, 0 0 20px rgba(139,61,255,.3);
+}
+.god.infected:hover { filter: brightness(1.15); }
+
+/* --- Карточка бога в списке: трещины внизу под подписью --- */
+/* трещины в нижней части карточки, под подписью */
+.god-card .cracks { top: auto; bottom: 0; height: 42%; -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 90%); mask-image: linear-gradient(0deg, #000 10%, transparent 90%); }
+.god-card.infected {
+  --line: #6d28d9;
+  background: linear-gradient(180deg, #241046, #150826);
+  box-shadow: 0 0 22px rgba(139,61,255,.35);
+}
+
+/* --- Страница анкеты (god.html) --- */
+body.infected-page { background: radial-gradient(90% 55% at 50% 0%, #2a1355 0%, #0b0614 75%) fixed #0b0614; }
+/* Фоны у текста — чистый пурпур, без трещин. Тени внутренние (inset), иначе pager их обрежет */
+#page.infected .t-entry, #page.infected .x-card {
+  background: linear-gradient(135deg, #22103f, #150826);
+  box-shadow: inset 0 0 0 1px #5a1fb0, inset 0 0 22px rgba(139,61,255,.22);
+}
+#page.infected .pager > .panel:first-child {
+  padding: 20px 22px; border-radius: var(--radius);
+  background: radial-gradient(120% 100% at 50% 0%, #26104a, #150826);
+  box-shadow: inset 0 0 0 1px #5a1fb0, inset 0 0 26px rgba(139,61,255,.25);
+}
+#page.infected .tabs { border-bottom-color: #4a2a85; }
+#page.infected h1 { text-shadow: 0 0 16px rgba(155,77,255,.7); }
+
+/* --- Кнопка «Редактировать» в панели страницы бога (видна только тем, кто может править версию) --- */
+.btn-link.btn-infect { background: #4c1d95; color: #fff; }
+.btn-link.btn-infect:hover { background: #6d28d9; }
+
+/* Если у человека отключены анимации */
+@media (prefers-reduced-motion: reduce) {
+  .cracks path, #bgc path { transition-duration: .01s !important; animation: none !important; }
+}

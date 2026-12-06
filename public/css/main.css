@@ -1,0 +1,43 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Единая точка входа стилей. Порядок импортов = порядок каскада, его менять нельзя:
+   позже подключённое перебивает ранее подключённое.
+   Подключается так:  <link rel="stylesheet" href="css/main.css">
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* 1. Основа */
+@import url("base/variables.css");
+@import url("components/header.css");
+@import url("components/buttons-forms.css");
+@import url("components/login-modal.css");
+@import url("base/layout.css");
+
+/* 2. Страницы и компоненты (в исходном порядке) */
+@import url("pages/gods-list.css");
+@import url("pages/god.css");
+@import url("components/forms-admin.css");
+@import url("components/editor.css");
+@import url("base/responsive.css");
+@import url("components/tabs-gallery.css");
+@import url("pages/profile.css");
+@import url("pages/admin.css");
+@import url("pages/lore.css");
+@import url("pages/profile-characters.css");
+@import url("components/modals.css");
+@import url("pages/inbox.css");
+@import url("components/bell.css");
+@import url("pages/god-owners-telegram.css");
+@import url("pages/extras-relations.css");
+@import url("pages/god-name-row.css");
+@import url("pages/gods-grid.css");
+@import url("pages/members-news.css");
+@import url("pages/world.css");
+@import url("pages/requests-compare.css");
+
+/* 3. Темы день/ночь и обои */
+@import url("themes/day-night.css");
+
+/* 4. Версии персонажа (кнопки) и эффекты. Общее — первым, потом по версиям */
+@import url("versions/switch.css");
+@import url("versions/infection.css");
+@import url("versions/fusion.css");
+@import url("effects/chaos.css");

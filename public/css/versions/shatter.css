@@ -1,0 +1,12 @@
+/* ДРОБЛЕНИЕ (id: shatter; Эвриэль) — блёклые тона. JS-часть: js/versions/shatter/button.js */
+.ver-btn.shatter-btn { filter: drop-shadow(0 0 4px rgba(220,224,240,.35)); }
+.shatter-btn .halo { background: radial-gradient(circle, rgba(10,10,16,.95) 28%, rgba(185,189,208,.35) 55%, transparent 72%); }
+.shatter-btn .shard {
+  fill: #f4f4f7; stroke: #8d90a2; stroke-width: 1; stroke-linejoin: round;
+  transform-origin: 50px 50px;
+  transition: transform .6s cubic-bezier(.2,.8,.3,1), fill .5s;
+}
+.shatter-btn .crack { fill: none; stroke: #6f7285; stroke-width: 1.4; stroke-linecap: round; transition: opacity .3s; }
+.ver-btn.shatter-btn.on { filter: drop-shadow(0 0 8px #b9bdd0) drop-shadow(0 0 18px rgba(185,189,208,.6)); }
+.shatter-btn.on .shard { fill: #c9cce0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); }
+.shatter-btn.on .crack { opacity: 0; }

@@ -79,7 +79,7 @@ html.theming *:not(#sky):not(#sky *) {
 
 /* ───── ОБОИ (#sky строит theme.js) ───── */
 #sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-body.infected-page #sky, body.fusion-page #sky { display: none; }   /* на заражённых страницах свой фон */
+body.infected-page #sky, body.fusion-page #sky, body.v-shatter-page #sky { display: none; }   /* на страницах версий свой фон */
 #sky .l { position: absolute; inset: 0; transition: opacity 1.1s ease; }
 #sky .l-night {
   background:

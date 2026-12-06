@@ -191,6 +191,8 @@ if (me.isAdmin) {
     $("archiveToggle").textContent = showArchive ? "Показать активных" : "Показать архив";
     load();
   };
+} else if (me.user) {
+  $("memberBar").classList.remove("hidden");
 }
 
 $("search").oninput = (e) => render(e.target.value);

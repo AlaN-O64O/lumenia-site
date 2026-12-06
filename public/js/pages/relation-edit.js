@@ -47,6 +47,7 @@ if (!allowed) {
     ? "Если ты не играешь адресатом, после правки отношения снова уйдут на ответ его владельцу."
     : "Если ты играешь и тем персонажем, к которому привязываешь отношения, они появятся сразу. Иначе заявка уйдёт его владельцу.";
   $("title").value = entry ? entry.title || "" : "";
+  if (isAdmin) $("asReqBox").classList.remove("hidden");
 
   // Список возможных адресатов (неархивные, кроме самого себя)
   const snap = await getDocs(query(collection(db, "characters"), where("archived", "==", false)));
@@ -82,6 +83,7 @@ if (!allowed) {
 
     const html = cleanHtml(quill.root.innerHTML);
     const title = $("title").value.trim();
+    const asReq = isAdmin && $("asReq").checked;   // админ отправляет отношения на проверку
 
     $("saveBtn").disabled = true;
     try {
@@ -98,12 +100,12 @@ if (!allowed) {
 
       if (relId) {
         relRef = doc(db, "characters", charId, "relations", relId);
-        status = isAdmin ? entry.status : (ownsTarget ? "approved" : "pending");
-        notify = !isAdmin && !ownsTarget && entry.status !== "pending";
+        status = asReq ? "pending" : (isAdmin ? entry.status : (ownsTarget ? "approved" : "pending"));
+        notify = asReq || (!isAdmin && !ownsTarget && entry.status !== "pending");
         batch.update(relRef, { title, html, status, updatedAt: serverTimestamp() });
       } else {
         relRef = doc(collection(db, "characters", charId, "relations"));
-        const auto = isAdmin || ownsTarget;
+        const auto = !asReq && (isAdmin || ownsTarget);
         status = auto ? "approved" : "pending";
         notify = !auto;
         batch.set(relRef, {
@@ -120,9 +122,12 @@ if (!allowed) {
           id: relRef.id, charId, charName: ch.name,
           authorNick: me.nick, toId, toName
         };
-        // себе: «подана», владельцам адресата (или админам, если их нет): «новая заявка»
+        // себе: «подана»; владельцу адресата: «новая заявка»
         pushNotice(batch, db, me.user.uid, "relation_sent", req, me);
-        const recipients = targetOwners.length ? targetOwners : await adminUids(db);
+        const notSelf = (list) => list.filter((u) => u !== me.user.uid);
+        let recipients = notSelf(targetOwners);
+        if (!recipients.length) recipients = notSelf(await adminUids(db));
+        if (!recipients.length) recipients = [me.user.uid];
         for (const uid of recipients) {
           pushNotice(batch, db, uid, "relation_new", req, me);
         }

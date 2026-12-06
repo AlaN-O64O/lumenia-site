@@ -68,7 +68,7 @@ export const VERSIONS = [
     button: { className: "shatter-btn", html: SHATTER_BUTTON_HTML, color: "#c9cce0" },
     mount: mountShatter,
     palette: {
-      accent: "#b9bdd0", bg: "#14151a", glow: "#2a2c36", panel: "#1d1e25",
+      accent: "#b9bdd0", bg: "#08090c", glow: "#1b1d26", panel: "#14151b",
       text: "#e6e7ec", muted: "#9a9cab", line: "#4a4d5c"
     },
     texts: { hintOn: "Собрать воедино", hintOff: "Показать Дробление" },

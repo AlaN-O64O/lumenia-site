@@ -229,16 +229,31 @@ service cloud.firestore {
     match /requests/{rid} {
       allow read: if request.auth != null &&
         (isAdmin() || resource.data.authorUid == request.auth.uid);
-      allow create: if request.auth != null && isOwner(request.resource.data.charId)
-        && request.resource.data.keys().hasOnly(['type', 'charId', 'charName', 'authorUid', 'authorNick', 'baseHtml', 'newHtml', 'comment', 'status', 'createdAt', 'version'])
-        && request.resource.data.type == 'anketa'
+      allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.authorNick == myNick()
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
-        && request.resource.data.newHtml.size() <= 150000
-        && request.resource.data.baseHtml.size() <= 150000
-        && request.resource.data.comment.size() <= 500;
+        && request.resource.data.comment.size() <= 500
+        && (
+          // правка анкеты существующего персонажа (как раньше)
+          (request.resource.data.type == 'anketa'
+            && isOwner(request.resource.data.charId)
+            && request.resource.data.keys().hasOnly(['type', 'charId', 'charName', 'authorUid', 'authorNick', 'baseHtml', 'newHtml', 'comment', 'status', 'createdAt', 'version'])
+            && request.resource.data.newHtml.size() <= 150000
+            && request.resource.data.baseHtml.size() <= 150000)
+          // предложение нового персонажа
+          || (request.resource.data.type == 'newchar'
+            && isMember()
+            && request.resource.data.keys().hasOnly(['type', 'charName', 'authorUid', 'authorNick', 'data', 'comment', 'status', 'createdAt'])
+            && request.resource.data.charName is string
+            && request.resource.data.charName.size() >= 1 && request.resource.data.charName.size() <= 100
+            && request.resource.data.data is map
+            && request.resource.data.data.keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts', 'anketa', 'ownerUids'])
+            && request.resource.data.data.get('anketa', '').size() <= 150000
+            // обычный участник может записать владельцем только себя
+            && (isAdmin() || request.resource.data.data.get('ownerUids', []) == [request.auth.uid]))
+        );
       allow update: if isAdmin();
       allow delete: if isAdmin() || (
         request.auth != null && request.auth.uid == resource.data.authorUid

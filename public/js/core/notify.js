@@ -28,6 +28,7 @@ export function pushNotice(batch, db, uid, type, req, me) {
     data.toId = req.toId;
     data.toName = req.toName || "";
   }
+  if (req.kind) data.title = req.kind;
   batch.set(doc(collection(db, "users", uid, "inbox")), data);
 }
 
@@ -35,11 +36,12 @@ export function pushNotice(batch, db, uid, type, req, me) {
 export function noticeText(n) {
   const ch = "«" + (n.charName || "?") + "»";
   const pair = ch + " → «" + (n.toName || "?") + "»";
+  const nc = n.title === "newchar";   // заявка на нового персонажа
   switch (n.type) {
     case "request_sent":
-      return { icon: "📨", title: "Подана заявка на правку персонажа " + ch, sub: "Подал(а): " + n.authorNick };
+      return { icon: "📨", title: (nc ? "Подана заявка на нового персонажа " : "Подана заявка на правку персонажа ") + ch, sub: "Подал(а): " + n.authorNick };
     case "request_new":
-      return { icon: "📝", title: "Новая заявка на правку персонажа " + ch, sub: "Подал(а): " + n.authorNick };
+      return { icon: "📝", title: (nc ? "Новая заявка на нового персонажа " : "Новая заявка на правку персонажа ") + ch, sub: "Подал(а): " + n.authorNick };
     case "request_approved":
       return { icon: "✅", title: "Заявка принята: " + ch, sub: "Проверил(а): " + n.actorNick };
     case "request_rejected":
@@ -72,8 +74,43 @@ function column(title, html, emptyText) {
   return c;
 }
 
+// Заявка на нового персонажа: все поля и анкета
+function newcharView(r) {
+  const root = el("div");
+  const d = r.data || {};
+  const meta = el("div", "m-meta");
+  const badge = el("span", "badge" + (r.status === "rejected" ? " red" : ""), STATUS[r.status] || r.status);
+  meta.append("Новый персонаж · подал(а) " + (r.authorNick || "?") + " · " + fmt(r.createdAt) + " ", badge);
+  if (r.createdCharId) {
+    const link = el("a", "", "открыть персонажа");
+    link.href = "god.html?id=" + r.createdCharId;
+    link.style.color = "var(--accent)";
+    meta.append(" · ", link);
+  }
+  root.append(meta);
+
+  const row = (label, val) => { if (val) root.append(el("div", "m-label", label), el("div", "m-text", val)); };
+  row("Имя", d.name); row("Титул", d.title); row("Цитата", d.quote);
+  row("Аватарка", d.avatar); row("Арты", d.arts);
+
+  root.append(el("div", "m-label", "Анкета"));
+  const { wrap, body } = richView(d.anketa);
+  if (!body.innerHTML) body.innerHTML = '<p class="muted">Пусто.</p>';
+  root.append(wrap);
+
+  if (r.comment) root.append(el("div", "m-label", "Комментарий автора"), el("div", "m-text", r.comment));
+  if (r.status === "approved" || r.status === "rejected") {
+    root.append(el("div", "m-label",
+      (r.status === "approved" ? "Заявка принята" : "Заявка не принята") +
+      (r.resolvedBy ? " · " + r.resolvedBy : "") + (r.resolvedAt ? " · " + fmt(r.resolvedAt) : "")));
+    if (r.adminComment) root.append(el("div", "m-text", r.adminComment));
+  }
+  return root;
+}
+
 // Полное описание заявки на правку анкеты: прежняя и новая анкеты, комментарии
 export function requestView(r) {
+  if (r.type === "newchar") return newcharView(r);
   const root = el("div");
 
   const meta = el("div", "m-meta");

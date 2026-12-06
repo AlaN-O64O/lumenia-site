@@ -39,8 +39,9 @@ if (!me.isAdmin) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
   async function resolve(id, r, approve, text, btns, errBox) {
+    const isNewChar = r.type === "newchar";
     // заявка на версию, которой больше нет в реестре: не пишем её в обычную анкету
-    if (approve && r.version && r.version !== "normal" && !getVersion(r.version)) {
+    if (!isNewChar && approve && r.version && r.version !== "normal" && !getVersion(r.version)) {
       errBox.textContent = "Версия «" + r.version + "» убрана из реестра (js/config/character-features.js), принять нельзя.";
       return;
     }
@@ -51,19 +52,36 @@ if (!me.isAdmin) {
     btns.forEach((b) => (b.disabled = true));
     try {
       const batch = writeBatch(db);
+      let newCharId = "";
       if (approve) {
-        batch.update(doc(db, "characters", r.charId),
-          getVersion(r.version)
-            ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
-            : { anketa: r.newHtml, updatedAt: serverTimestamp() });
+        if (isNewChar) {
+          // создаём персонажа из заявки; владельцы — как указал автор
+          const d = r.data || {};
+          const newRef = doc(collection(db, "characters"));
+          newCharId = newRef.id;
+          batch.set(newRef, {
+            name: d.name || "", title: d.title || "", quote: d.quote || "",
+            avatar: d.avatar || "", arts: d.arts || "", anketa: d.anketa || "",
+            ownerUids: d.ownerUids || [r.authorUid], archived: false, createdAt: serverTimestamp()
+          });
+        } else {
+          batch.update(doc(db, "characters", r.charId),
+            getVersion(r.version)
+              ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
+              : { anketa: r.newHtml, updatedAt: serverTimestamp() });
+        }
       }
       batch.update(doc(db, "requests", id), {
         status: approve ? "approved" : "rejected",
         adminComment: text,
         resolvedAt: serverTimestamp(),
-        resolvedBy: me.nick
+        resolvedBy: me.nick,
+        ...(newCharId ? { createdCharId: newCharId } : {})
       });
-      const req = { id, charId: r.charId, charName: r.charName, authorNick: r.authorNick };
+      const req = {
+        id, charId: newCharId || r.charId || "", charName: r.charName, authorNick: r.authorNick,
+        ...(isNewChar ? { kind: "newchar" } : {})
+      };
       // автору: принято или нет
       pushNotice(batch, db, r.authorUid, approve ? "request_approved" : "request_rejected", req, me);
       // всем админам: что заявку проверили
@@ -81,10 +99,11 @@ if (!me.isAdmin) {
 
   async function openReview(id, r) {
     const body = $("mBody");
-    body.innerHTML = "";
-    body.append(el("h2", "", "Заявка на правку: «" + (r.charName || "?") + "»" + (getVersion(r.version) ? getVersion(r.version).texts.requestTitle : "")));
+    body.append(el("h2", "", r.type === "newchar"
+      ? "Новый персонаж: «" + (r.charName || "?") + "»"
+      : "Заявка на правку: «" + (r.charName || "?") + "»" + (getVersion(r.version) ? getVersion(r.version).texts.requestTitle : "")));
 
-    if (r.status === "pending") {
+    if (r.status === "pending" && r.type !== "newchar") {
       // предупреждение, если анкету меняли после подачи заявки
       try {
         const cs = await getDoc(doc(db, "characters", r.charId));
@@ -130,7 +149,7 @@ if (!me.isAdmin) {
       (x.status === "approved" ? " · принял(а) " + (x.resolvedBy || "") : "") +
       (x.status === "rejected" ? " · вернул(а) " + (x.resolvedBy || "") : "");
     body.append(
-      el("div", "msg-title", "«" + (x.charName || "?") + "» · правка анкеты"),
+      el("div", "msg-title", "«" + (x.charName || "?") + "» · " + (x.type === "newchar" ? "новый персонаж" : "правка анкеты")),
       el("div", "msg-sub", sub),
       el("div", "msg-meta", fmt(x.createdAt))
     );

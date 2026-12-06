@@ -15,13 +15,13 @@
   <header id="site-header"></header>
 
   <main class="container">
-    <p id="denied" class="hidden">Эта страница только для админов.</p>
+    <p id="denied" class="hidden">Войди в аккаунт, чтобы предложить персонажа.</p>
 
     <div id="editor" class="hidden">
       <h1 id="heading"></h1>
       <div id="fields"></div>
 
-      <div class="form-field">
+      <div id="ownersBox" class="form-field">
         <label>Владельцы персонажа (кто им играет)</label>
         <div id="owners" class="checks"></div>
       </div>
@@ -29,6 +29,14 @@
       <div class="form-field">
         <label>Анкета</label>
         <div id="quill"></div>
+      </div>
+
+      <label id="asRequestBox" class="check hidden">
+        <input type="checkbox" id="asRequest"> Отправить на проверку админам (не создавать сразу)
+      </label>
+      <div id="commentBox" class="form-field hidden">
+        <label>Комментарий для админа (необязательно)</label>
+        <textarea id="comment" maxlength="500" placeholder="Коротко, что за персонаж"></textarea>
       </div>
 
       <div id="uploadStatus" class="muted"></div>

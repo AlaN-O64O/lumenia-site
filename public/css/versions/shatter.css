@@ -10,3 +10,52 @@
 .ver-btn.shatter-btn.on { filter: drop-shadow(0 0 8px #b9bdd0) drop-shadow(0 0 18px rgba(185,189,208,.6)); }
 .shatter-btn.on .shard { fill: #c9cce0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); }
 .shatter-btn.on .crack { opacity: 0; }
+
+/* ── Фон: туман, осколки, призрачный круг. Виден, когда на странице включено Дробление ── */
+#shatter-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1.2s; }
+body.v-shatter-page #shatter-fx { opacity: 1; }
+#shatter-fx::before { content: ""; position: absolute; inset: 0; background: radial-gradient(80% 50% at 50% 0%, rgba(235,238,250,.12), transparent 70%); }
+#shatter-fx::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 50%, rgba(8,9,13,.55) 100%); }
+
+/* Туман */
+#shatter-fx u {
+  position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(220,224,240,.16), transparent 65%); filter: blur(30px);
+  animation: sh-fog var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
+}
+@keyframes sh-fog { from { transform: translate(-6vw, 4vh); } to { transform: translate(8vw, -5vh); } }
+
+/* Призрачный круг: дышит и расходится на 5 частей */
+.sh-ring { position: absolute; left: 50%; top: 50%; width: min(92vmin, 820px); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: .08; animation: sh-breathe 14s ease-in-out infinite; }
+.sh-ring path { fill: none; stroke: #eceef8; stroke-width: .5; stroke-linecap: round; animation: sh-split 14s ease-in-out infinite; }
+@keyframes sh-breathe { 50% { opacity: .17; } }
+@keyframes sh-split { 0%, 100% { transform: none; } 50% { transform: translate(var(--dx), var(--dy)); } }
+
+/* Осколки: проявляются, чуть дрейфуют, растворяются */
+#shatter-fx i {
+  position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); opacity: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(190,196,220,.12));
+  clip-path: polygon(50% 0, 100% 80%, 15% 100%);
+  animation: sh-shard var(--d) ease-in-out infinite; animation-delay: var(--dl);
+}
+@keyframes sh-shard {
+  0%   { opacity: 0;   transform: translate(0, 0) rotate(var(--r)); }
+  30%, 65% { opacity: .5; }
+  100% { opacity: 0;   transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) + 40deg)); }
+}
+
+/* Всё выцветает: арты и аватарки на странице */
+body.v-shatter-page #page img { filter: saturate(.45) brightness(1.06) contrast(.92); transition: filter .8s; }
+
+/* Список богов: бледное свечение сверху */
+.god.v-shatter, .god-card.v-shatter { position: relative; isolation: isolate; overflow: hidden; }
+.god.v-shatter::before, .god-card.v-shatter::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 100% at 50% 0%, rgba(225,228,245,.22), transparent 70%);
+  animation: sh-glow 5s ease-in-out infinite alternate;
+}
+@keyframes sh-glow { from { opacity: .4; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #shatter-fx u, #shatter-fx i, .sh-ring, .sh-ring path, .god.v-shatter::before, .god-card.v-shatter::before { animation: none !important; }
+}

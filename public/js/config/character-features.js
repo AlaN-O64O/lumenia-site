@@ -11,6 +11,7 @@ import { infection } from "../versions/infection/index.js";
 import { SUN_BUTTON_HTML } from "../versions/fusion/sun.js";
 import { SHATTER_BUTTON_HTML } from "../versions/shatter/button.js";
 import { mountFire } from "../versions/fusion/fire.js";
+import { mountShatter } from "../versions/shatter/fx.js";
 import { dyslexia } from "../effects/chaos.js";
 
 // ───────────────────────────────────────────────────────────────────────────────────────────
@@ -65,6 +66,7 @@ export const VERSIONS = [
     appliesTo: ["0lEBno6GCqclEI7nrD0P"],                 // ← вставь ID Эвриэля (в адресе его страницы: god.html?id=ВОТ_ЭТО)
     editors: { premium: true, uidsField: "shatterEditors" },   // правят админы Premium и те, кто записан в shatterEditors у этого бога
     button: { className: "shatter-btn", html: SHATTER_BUTTON_HTML, color: "#c9cce0" },
+    mount: mountShatter,
     palette: {
       accent: "#b9bdd0", bg: "#14151a", glow: "#2a2c36", panel: "#1d1e25",
       text: "#e6e7ec", muted: "#9a9cab", line: "#4a4d5c"

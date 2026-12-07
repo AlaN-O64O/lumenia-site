@@ -10,18 +10,66 @@
 <body>
   <header id="site-header"></header>
 
-  <main class="container">
-    <h1>Lumenia</h1>
-    <p>Здесь будет краткое описание вашей ролевой: о чём она, какой в ней мир и как в неё попасть. Замени этот текст на свой.</p>
+  <main class="home">
+    <section class="hm-hero">
+      <h1>Lumenia</h1>
+      <p class="hm-lead">Здесь будет краткое описание вашей ролевой: о чём она, какой в ней мир и как в неё попасть. Замени этот текст на свой.</p>
+    </section>
 
-    <div class="cards">
-      <a class="card" href="story.html">Сюжет</a>
-      <a class="card" href="world.html">Мир</a>
-      <a class="card" href="gods.html">Боги</a>
-    </div>
+    <nav class="hm-tiles">
+      <a class="hm-tile t-story" href="story.html">
+        <span class="hm-ico"><svg viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span>
+        <span class="hm-name">Сюжет</span>
+        <span class="hm-sub">Арки, главы и ивенты</span>
+      </a>
+      <a class="hm-tile t-world" href="world.html">
+        <span class="hm-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+        <span class="hm-name">Мир</span>
+        <span class="hm-sub">Карта и локации</span>
+      </a>
+      <a class="hm-tile t-gods" href="gods.html">
+        <div class="hm-flow" id="godsFlow" aria-hidden="true"></div>
+        <span class="hm-ico"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></span>
+        <span class="hm-name">Боги</span>
+        <span class="hm-sub">Анкеты всех персонажей</span>
+      </a>
+    </nav>
 
+    <section class="hm-sec" id="contacts">
+      <h2>Связь с нами</h2>
+      <p>Вопросы по ролевой, анкеты, вступление — пиши тем, кто за это отвечает.</p>
+      <div class="hm-contacts">
+        <!-- Один блок = один контакт. Нужен ещё — скопируй весь <a>…</a> и поменяй текст и ссылку -->
+        <a class="hm-contact" href="https://t.me/CosmoStranger" target="_blank" rel="noopener" style="--c1:#f59e0b;--c2:#dc2626">
+          <span class="hm-dot">К</span>
+          <span><b>Космо</b><small>Владелец ролевой</small></span>
+          <i>›</i>
+        </a>
+        <a class="hm-contact" href="https://t.me/Ivor_Diaz" target="_blank" rel="noopener" style="--c1:#6d28d9;--c2:#db2777">
+          <span class="hm-dot">А</span>
+          <span><b>Айвор</b><small>Анкетолог</small></span>
+          <i>›</i>
+        </a>
+        <a class="hm-contact" href="https://t.me/+hTuSVQRkiDUxODA6" target="_blank" rel="noopener" style="--c1:#0891b2;--c2:#2563eb">
+          <span class="hm-dot">📣</span>
+          <span><b>Инфо-канал</b><small>Новости и объявления</small></span>
+          <i>›</i>
+        </a>
+      </div>
+    </section>
+
+    <section class="hm-sec" id="support">
+      <h2>Поддержка сайта</h2>
+      <p>Нашёл ошибку или есть идея, как улучшить сайт? Напиши сюда, сообщение придёт напрямую создателю сайта.</p>
+      <textarea id="supportText" maxlength="1500" placeholder="Что случилось или что бы ты хотел(а) улучшить?"></textarea>
+      <div class="hm-send">
+        <button id="supportSend" class="hm-btn" type="button">Отправить</button>
+        <span id="supportStatus"></span>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="js/core/header.js"></script>
+  <script type="module" src="js/pages/home.js"></script>
 </body>
 </html>

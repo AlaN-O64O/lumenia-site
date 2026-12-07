@@ -25,3 +25,10 @@ export async function tgPush(kind, id) {
     if (answer !== "ok") console.warn("Telegram:", r.status, answer);   // что ответил воркер
   } catch (e) { console.warn("Telegram:", e); }
 }
+
+// Сообщение в поддержку (воркер перешлёт его боту → тебе в личку)
+export async function sendSupport(text) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(TG_WORKER, { method: "POST", body: JSON.stringify({ kind: "support", token, text }) });
+  return (await r.text()) === "ok";
+}

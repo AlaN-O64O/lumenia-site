@@ -14,6 +14,13 @@
 }
 @keyframes dz-redflash { 50% { stroke: #ff3b4e; } }
 
+/* Символ в кнопке крутится против часовой стрелки (везде: страница, строка и карточка в списке) */
+.dz-btn .dz-spin {
+  transform-box: view-box; transform-origin: 50% 50%;
+  animation: dz-btn-spin 18s linear infinite;
+}
+@keyframes dz-btn-spin { to { transform: rotate(-360deg); } }
+
 /* ── Фон страницы: грани битого зеркала + осколки ── */
 #dz-fx {
   position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: layout paint;

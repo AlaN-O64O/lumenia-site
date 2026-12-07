@@ -116,7 +116,7 @@ if (!allowed) {
       const toName = relId ? entry.toName : tv.name;
       const toAvatar = tv ? tv.avatar || "" : (entry ? entry.toAvatar || "" : "");
       const targetOwners = found ? found.ownerUids || [] : [];
-      const ownsTarget = targetOwners.includes(me.user.uid);   // я играю и адресатом тоже
+      const ownsTarget = targetOwners.includes(me.user.uid);   // я играю и адресатом тожеgit 
 
       const batch = writeBatch(db);
       let relRef, status, notify;

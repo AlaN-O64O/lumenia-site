@@ -38,6 +38,7 @@
 
 /* 3. Темы день/ночь и обои */
 @import url("themes/day-night.css");
+@import url("pages/world-scene.css");
 
 /* 4. Версии персонажа (кнопки) и эффекты. Общее — первым, потом по версиям */
 @import url("versions/switch.css");

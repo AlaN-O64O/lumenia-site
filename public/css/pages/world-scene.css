@@ -1,0 +1,121 @@
+/* ═════ ЛЮДСКОЙ МИР: фон «земли», переход небеса → земля, переключатель, карточки ═════ */
+:root {
+  --wf-top: #0a1433; --wf-bot: #1f3a68; --wf-city: #0b1428; --wf-win: #ffd98a;
+  --wf-hill-b: #10261f; --wf-hill-f: #0a1a15; --wf-cloud: rgba(190, 210, 245, .2);
+  --wf-mote: #d8f5a8; --wf-streak: rgba(200, 220, 255, .85); --human-line: #2f6b4f; --human-accent: #4fa24a;
+}
+:root[data-theme="light"] {
+  --wf-top: #7cc8ff; --wf-bot: #f2fbff; --wf-city: #9fb9c9; --wf-win: transparent;
+  --wf-hill-b: #79c85f; --wf-hill-f: #58b046; --wf-cloud: rgba(255, 255, 255, .9);
+  --wf-mote: #fff3a8; --wf-streak: rgba(120, 170, 230, .6); --human-line: #7fbf6a; --human-accent: #3f9a3a;
+}
+
+/* небо (theme.js) уходит вверх, когда мы «спустились» */
+#sky { z-index: -2; }
+html.wf-moving #sky { transition: transform 1.5s cubic-bezier(.55, 0, .35, 1), opacity 1.2s ease; }
+html.world-human #sky { transform: translateY(-38vh) scale(1.08); opacity: 0; }
+html.world-human #sky * { animation-play-state: paused; }
+
+/* земля: стоит за нижним краем, пока мы в небесах */
+#worldFx {
+  position: fixed; inset: 0 0 -8vh 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: linear-gradient(180deg, var(--wf-top) 0%, var(--wf-bot) 72%);
+  transform: translateY(104%); will-change: transform;
+}
+html.world-human #worldFx { transform: none; }
+html.wf-moving #worldFx { transition: transform 1.6s cubic-bezier(.3, .7, .2, 1.08); }   /* лёгкий «отскок» при приземлении */
+html.wf-up #worldFx { transition-timing-function: cubic-bezier(.55, 0, .75, .4); }
+
+.wf-clouds i {
+  position: absolute; left: -30vw; top: var(--y); width: 28vw; height: 9vh; border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--wf-cloud), transparent 70%);
+  animation: wf-drift var(--t) linear var(--dl) infinite;
+}
+.wf-clouds i:nth-child(1) { --y: 10%; --t: 110s; --dl: -30s; }
+.wf-clouds i:nth-child(2) { --y: 24%; --t: 150s; --dl: -90s; width: 36vw; }
+.wf-clouds i:nth-child(3) { --y: 38%; --t: 130s; --dl: -10s; }
+@keyframes wf-drift { to { transform: translateX(160vw); } }
+
+.wf-city { position: absolute; left: 0; bottom: 20vh; width: 100%; height: 19vh; fill: var(--wf-city); }
+.wf-city .wl { fill: var(--wf-win); opacity: .85; }
+.wf-hill { position: absolute; left: 0; width: 100%; display: block; }
+.wf-hill-b { bottom: 0; height: 42vh; fill: var(--wf-hill-b); }
+.wf-hill-f { bottom: 0; height: 28vh; fill: var(--wf-hill-f); }
+
+/* светлячки ночью, пыльца днём */
+.wf-motes b {
+  position: absolute; bottom: -10px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: var(--wf-mote); box-shadow: 0 0 6px 1px var(--wf-mote); opacity: 0;
+  animation: wf-rise var(--d) linear var(--dl) infinite; animation-play-state: paused;
+}
+html.world-human .wf-motes b { animation-play-state: running; }
+@keyframes wf-rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .85; } 100% { transform: translate(var(--dx), -55vh); opacity: 0; } }
+
+/* полосы ветра: во время перехода */
+#wfStreaks { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: 0; }
+html.wf-moving #wfStreaks { opacity: 1; }
+#wfStreaks i {
+  position: absolute; top: 0; left: var(--x); width: 2px; height: var(--h); border-radius: 2px;
+  background: linear-gradient(to bottom, transparent, var(--wf-streak), transparent); transform: translateY(-140vh);
+}
+html.wf-down #wfStreaks i { animation: wf-streak-up var(--d) ease-in var(--dl) 1 both; }
+html.wf-up #wfStreaks i { animation: wf-streak-dn var(--d) ease-in var(--dl) 1 both; }
+@keyframes wf-streak-up { from { transform: translateY(110vh); } to { transform: translateY(-140vh); } }
+@keyframes wf-streak-dn { from { transform: translateY(-140vh); } to { transform: translateY(110vh); } }
+
+/* пыль и толчок при приземлении */
+.wf-dust i {
+  position: absolute; bottom: 6vh; left: var(--x); width: 14vw; height: 7vh; border-radius: 50%; opacity: 0;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, .5), transparent 70%);
+}
+html.wf-down .wf-dust i { animation: wf-puff 1s ease-out calc(1.1s + var(--dl)) both; }
+@keyframes wf-puff { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateY(-3vh) scale(1.6); } }
+html.wf-down main.container { animation: wf-thud .45s ease-out 1.15s backwards; }
+@keyframes wf-thud { 35% { transform: translateY(7px); } 70% { transform: translateY(-2px); } }
+
+/* ───── Переключатель миров в списке ───── */
+.world-switch {
+  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin: 6px 0 10px; padding: 4px;
+  border-radius: 999px; background: var(--panel); border: 1px solid var(--card-line);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.world-switch .ws-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px;
+  background: var(--accent); transition: transform .5s cubic-bezier(.3, .7, .2, 1.1), background .6s;
+}
+.world-switch.human .ws-thumb { transform: translateX(100%); background: var(--human-accent); }
+.world-switch button {
+  position: relative; z-index: 1; background: none; border: 0; border-radius: 999px; cursor: pointer;
+  padding: 9px 18px; font: inherit; font-weight: 600; color: var(--text); white-space: nowrap;
+  transition: color .4s; -webkit-tap-highlight-color: transparent;
+}
+.world-switch button[aria-selected="true"] { color: var(--on-accent); }
+.world-switch.human button[aria-selected="true"] { color: #fff; }
+@media (max-width: 420px) { .world-switch button { padding: 9px 12px; font-size: 14px; } }
+
+/* ───── Карточки: уход старых и появление новых ───── */
+.w-out-down > * { animation: wf-out-up .45s ease-in forwards; }
+.w-out-up > * { animation: wf-out-dn .45s ease-in forwards; }
+@keyframes wf-out-up { to { opacity: 0; transform: translateY(-40px) scale(.96); } }
+@keyframes wf-out-dn { to { opacity: 0; transform: translateY(40px) scale(.96); } }
+.w-in-drop { animation: wf-drop .75s cubic-bezier(.3, .7, .3, 1) calc(var(--i, 0) * 45ms) backwards; }
+.w-in-rise { animation: wf-rise-in .6s ease-out calc(var(--i, 0) * 40ms) backwards; }
+@keyframes wf-drop {
+  0% { opacity: 0; transform: translateY(-90px); } 55% { opacity: 1; transform: translateY(8px); }
+  78% { transform: translateY(-3px); } 100% { transform: none; }
+}
+@keyframes wf-rise-in { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
+
+.god-card.human { --line: var(--human-line); }
+.god.human { box-shadow: inset 3px 0 0 var(--human-line); }
+
+/* ───── Страница бога в людском облике: только анкета ───── */
+.human-view .tabs, .human-view #pager > .panel:not(:first-child) { display: none; }
+.human-view #pager { height: auto !important; overflow: visible; }
+
+@media (max-width: 700px) {
+  #wfStreaks i:nth-child(n+9), .wf-motes b:nth-child(n+8) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #worldFx *, #wfStreaks *, .w-in-drop, .w-in-rise, .w-out-down > *, .w-out-up > * { animation: none !important; }
+}

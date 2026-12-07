@@ -5,13 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Боги — Lumenia</title>
   <script src="js/core/theme.js"></script>
+  <script>try{if(localStorage.getItem("lumenia_world")==="human")document.documentElement.classList.add("world-human")}catch(e){}</script>
   <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
   <header id="site-header"></header>
 
   <main class="container">
-    <h1>Боги</h1>
+    <h1 id="pageTitle">Боги</h1>
+    <div id="worldSwitch" class="world-switch" role="tablist" aria-label="Мир">
+      <span class="ws-thumb"></span>
+      <button type="button" role="tab" data-w="gods" aria-selected="true">☁ Божественный</button>
+      <button type="button" role="tab" data-w="human" aria-selected="false">🌿 Людской</button>
+    </div>
 
     <div id="adminBar" class="toolbar hidden">
       <a class="btn-link" href="edit/god-edit.html">+ Добавить Бога</a>

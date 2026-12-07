@@ -18,6 +18,8 @@ import { initRelations } from "./relations.js";
 import { initTabs } from "./tabs.js";
 import { showOwners } from "./owners.js";
 import { initComments } from "./comments.js";
+import { hasHuman, humanOf } from "../../lib/human.js";
+import { mountWorldScene, goWorld } from "../../lib/world-scene.js";
 
 loadFonts();
 
@@ -31,8 +33,38 @@ try {
 } catch (e) { /* нет доступа, например архивная анкета */ }
 const c = state.c;
 
+const humanMode = !!c && new URLSearchParams(location.search).get("w") === "human" && hasHuman(c);
+if (!humanMode) document.documentElement.classList.remove("world-human");
+
 if (!c) {
   $("notFound").classList.remove("hidden");
+} else if (humanMode) {
+  // ═══ Людское обличие: только арты и анкета, без лора, отношений, доп. сведений и комментариев ═══
+  $("page").classList.remove("hidden");
+  $("page").classList.add("human-view");
+  mountWorldScene();
+  showOwners(c.ownerUids || []);
+  const h = humanOf(c);
+  document.title = h.name + " — Lumenia";
+  $("name").textContent = h.name;
+  $("title").textContent = h.title;
+  $("quote").textContent = h.quote ? "«" + h.quote + "»" : "";
+  $("verSlot").remove();
+  renderGallery(h);
+  $("anketaView").innerHTML = h.anketa ? cleanHtml(h.anketa) : '<p class="muted">Анкета пока не заполнена.</p>';
+  if (c.archived) $("archiveNote").classList.remove("hidden");
+
+  const back = el("a", "btn-link world-link", "☁ Божественный облик");
+  back.href = "god.html?id=" + id;
+  back.onclick = async (e) => { e.preventDefault(); await goWorld("gods", back.href); };
+  $("requestBtn").before(back);
+
+  const me = await userReady;
+  if (me.isAdmin) {
+    const a = el("a", "btn-link", "Редактировать людское обличие");
+    a.href = "edit/human-edit.html?id=" + id;
+    $("requestBtn").before(a);
+  }
 } else {
     $("page").classList.remove("hidden");
   showOwners(c.ownerUids || []);
@@ -66,6 +98,18 @@ if (!c) {
     const a = el("a", "btn-link " + v.editBtnClass, hasVersion(c, v.id) ? v.texts.edit : v.texts.create);
     a.href = "edit/version-edit.html?id=" + id + "&v=" + v.id;
     $("requestBtn").before(a);
+  }
+    // Людское обличие: вход для всех, если оно есть; создание и правка — админам
+  if (hasHuman(c)) {
+    const hl = el("a", "btn-link world-link", "🌿 Людское обличие");
+    hl.href = "god.html?id=" + id + "&w=human";
+    hl.onclick = async (e) => { e.preventDefault(); await goWorld("human", hl.href); };
+    $("requestBtn").before(hl);
+  }
+  if (me.isAdmin) {
+    const he = el("a", "btn-link", hasHuman(c) ? "Редактировать людское обличие" : "+ Людское обличие");
+    he.href = "edit/human-edit.html?id=" + id;
+    $("requestBtn").before(he);
   }
   if (c.archived) $("archiveNote").classList.remove("hidden");
 

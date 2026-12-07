@@ -14,3 +14,17 @@ export const ANKETA_TEMPLATE =
   DIV +
   label("Голос") +
   DIV;
+
+
+// Шаблон людского обличия: короче божественного, без лора и отношений
+export const HUMAN_TEMPLATE =
+  DIV +
+  label("Краткое описание") +
+  DIV +
+  label("Имя") + label("Возраст") + label("Занятие") +
+  label("Внешность") + label("Характер") +
+  DIV +
+  label("Голос") +
+  DIV +
+  label("Прочее") +
+  DIV;

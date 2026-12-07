@@ -27,3 +27,24 @@
 .cm-acts button:hover, .cm-ghost:hover { color: var(--accent); }
 .cm-slot { margin-top: 8px; }
 @media (max-width: 600px) { .cm-reply { margin-left: 22px; } }
+
+/* ===== Значки роли на аватарке ===== */
+.has-role { position: relative; overflow: visible !important; }
+.has-role > img { border-radius: 50%; }
+
+.role-crown, .role-star { position: absolute; pointer-events: none; line-height: 0; z-index: 2; }
+.role-crown svg, .role-star svg { display: block; width: 100%; height: auto; }
+
+.role-crown {
+  left: 50%; bottom: 84%;
+  width: 54%; min-width: 14px;
+  transform: translateX(-50%) rotate(-9deg);
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45));
+}
+.role-star {
+  right: -9%; bottom: -9%;
+  width: 40%; min-width: 11px;
+  filter: drop-shadow(0 0 3px rgba(168, 85, 247, .8));
+}
+.owner-chip:has(.has-role) { overflow: visible; }

@@ -4,7 +4,7 @@ import { db, auth } from "../core/firebase.js";
 import { signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "../core/sdk/auth.js";
 import { doc, getDoc, writeBatch, collection, query, where, getDocs } from "../core/sdk/firestore.js";
 import { pickFiles, uploadImage } from "../lib/cloudinary.js";
-import { $ } from "../lib/dom.js";
+import { $, addRoleBadge } from "../lib/dom.js";
 
 const viewId = new URLSearchParams(location.search).get("id");
 const me = await userReady;
@@ -13,9 +13,11 @@ function showMsg(text) {
   $("msg").textContent = text;
   $("msg").classList.remove("hidden");
 }
-function drawAvatar(avatar, nick) {
+
+function drawAvatar(avatar, nick, role) {
   const box = $("ava");
   box.textContent = "";
+  box.classList.remove("has-role");
   if (avatar) {
     const img = document.createElement("img");
     img.src = avatar; img.alt = "";
@@ -23,6 +25,7 @@ function drawAvatar(avatar, nick) {
   } else {
     box.textContent = (nick || "?")[0].toUpperCase();
   }
+  addRoleBadge(box, role);
 }
 
 // Из «@name», «https://t.me/name» и т.п. оставляем только юзернейм
@@ -134,6 +137,8 @@ async function showMembers() {
         ava.textContent = (u.nick || "?")[0].toUpperCase();
       }
 
+      addRoleBadge(ava, u.role);
+
       const main = document.createElement("div");
       main.className = "u-main";
       const nick = document.createElement("div");
@@ -168,7 +173,7 @@ if (!me.user) {
   } else {
     $("profile").classList.remove("hidden");
     document.title = d.nick + " — Lumenia";
-    drawAvatar(d.avatar, d.nick);
+    drawAvatar(d.avatar, d.nick, d.role);
     $("nickTitle").textContent = d.nick;
     $("roleLabel").textContent = ROLE_LABEL[d.role] || "Участник";
     if (d.createdAt) {
@@ -211,7 +216,7 @@ if (!me.user) {
   if (me.isAdmin) $("adminLink").classList.remove("hidden");
 
   let avatar = me.avatar;
-  drawAvatar(avatar, me.nick);
+  drawAvatar(avatar, me.nick, me.role);
   showCharacters(me.user.uid, "Мои персонажи", "Пока нет персонажей.");
 
   $("uploadAva").onclick = async () => {
@@ -220,7 +225,7 @@ if (!me.user) {
     $("status").textContent = "Загружаю…";
     try {
       avatar = await uploadImage(file, "avatar");
-      drawAvatar(avatar, me.nick);
+      drawAvatar(avatar, me.nick, me.role);
       $("status").textContent = "Аватарка загружена. Нажми «Сохранить».";
     } catch (e) {
       $("status").textContent = "Ошибка загрузки: " + e.message;

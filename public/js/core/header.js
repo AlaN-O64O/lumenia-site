@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, onAuthStateChanged } from "./sdk/auth.js";
 import { doc, getDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot } from "./sdk/firestore.js";
+import { addRoleBadge } from "../lib/dom.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,10 +69,10 @@ function setBell(n) {
   try { localStorage.setItem("lumenia_bell", String(n)); } catch (e) {}
 }
 
-// Рисует аватарку (или первую букву ника) и колокольчик
-function drawAvatar(nick, avatar) {
+function drawAvatar(nick, avatar, role) {
   const link = $("avatarLink");
   link.textContent = "";
+  link.classList.remove("has-role");
   if (avatar) {
     const img = document.createElement("img");
     img.src = avatar;
@@ -80,6 +81,7 @@ function drawAvatar(nick, avatar) {
   } else {
     link.textContent = (nick || "?")[0].toUpperCase();
   }
+  addRoleBadge(link, role);
   link.classList.remove("hidden");
   $("bell").classList.remove("hidden");
   $("openLogin").classList.add("hidden");
@@ -89,7 +91,7 @@ function drawAvatar(nick, avatar) {
 try {
   const cached = JSON.parse(localStorage.getItem("lumenia_hdr") || "null");
   if (cached) {
-    drawAvatar(cached.nick, cached.avatar);
+    drawAvatar(cached.nick, cached.avatar, cached.role);
     const c = Number(localStorage.getItem("lumenia_bell") || 0);
     if (c > 0) setBell(c);
   }
@@ -152,9 +154,9 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   if (user) {
-    drawAvatar(info.nick, info.avatar);
+    drawAvatar(info.nick, info.avatar, info.role);
     try {
-      localStorage.setItem("lumenia_hdr", JSON.stringify({ nick: info.nick, avatar: info.avatar }));
+      localStorage.setItem("lumenia_hdr", JSON.stringify({ nick: info.nick, avatar: info.avatar, role: info.role }));
     } catch (e) {}
     watchBell(user.uid);
   } else {

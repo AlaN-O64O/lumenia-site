@@ -1,7 +1,7 @@
 // Строка «Играет: …» под цитатой: аватарки и ники владельцев персонажа.
 import { db } from "../../core/firebase.js";
 import { doc, getDoc } from "../../core/sdk/firestore.js";
-import { $ } from "../../lib/dom.js";
+import { $, addRoleBadge } from "../../lib/dom.js";
 
 export async function showOwners(uids) {
   if (!uids.length) return;
@@ -29,6 +29,9 @@ export async function showOwners(uids) {
     } else {
       ava.textContent = (p.nick || "?")[0].toUpperCase();
     }
+
+    addRoleBadge(ava, p.role);
+
     const name = document.createElement("span");
     name.textContent = p.nick || "?";
 

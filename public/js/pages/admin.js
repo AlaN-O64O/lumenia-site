@@ -5,7 +5,7 @@ import { requestView, pushNotice, adminUids } from "../core/notify.js";
 import { initializeApp, getApps } from "../core/sdk/app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
 import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc } from "../core/sdk/firestore.js";
-import { $, el, fmt } from "../lib/dom.js";
+import { $, el, fmt, addRoleBadge } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { dataOf, getVersion, anketaKey } from "../versions/engine.js";
@@ -232,7 +232,7 @@ if (!me.isAdmin) {
       us.docs.forEach((d) => {
         const u = d.data();
         byNick[(u.nick || "").toLowerCase()] = d.id;
-        batch.set(doc(db, "profiles", d.id), { nick: u.nick || "", avatar: u.avatar || "" });
+        batch.set(doc(db, "profiles", d.id), { nick: u.nick || "", avatar: u.avatar || "", role: u.role || "player" });
       });
       const cs = await getDocs(collection(db, "characters"));
       let fixed = 0;
@@ -276,6 +276,23 @@ if (!me.isAdmin) {
     }
   }
 
+  async function syncProfileRoles(users) {
+    try {
+      const ps = await getDocs(collection(db, "profiles"));
+      const have = new Map(ps.docs.map((d) => [d.id, d.data()]));
+      const batch = writeBatch(db);
+      let n = 0;
+      for (const u of users) {
+        const p = have.get(u.id);
+        const role = u.role || "player";
+        if (p && p.role !== role) { batch.update(doc(db, "profiles", u.id), { role }); n++; }
+      }
+      if (n) await batch.commit();
+    } catch (e) {
+      console.warn("Не удалось обновить роли в профилях:", e);
+    }
+  }
+
   // ---------- Аккаунты: список ----------
   async function loadUsers() {
     const snap = await getDocs(collection(db, "users"));
@@ -286,6 +303,8 @@ if (!me.isAdmin) {
       const rb = b.role === "admin_premium" ? 0 : b.role === "admin" ? 1 : 2;
       return ra - rb || time(a) - time(b);
     });
+
+    syncProfileRoles(users);
 
     $("listTitle").textContent = "Аккаунты (" + users.length + ")";
     const list = $("userList");
@@ -304,6 +323,8 @@ if (!me.isAdmin) {
       } else {
         ava.textContent = (u.nick || "?")[0].toUpperCase();
       }
+
+      addRoleBadge(ava, u.role);
 
       const main = document.createElement("div");
       main.className = "u-main";
@@ -376,7 +397,7 @@ if (!me.isAdmin) {
       nb.set(doc(db, "users", cred.user.uid), {
         login, nick, role, avatar: "", bio: "", telegram: "", createdAt: serverTimestamp()
       });
-      nb.set(doc(db, "profiles", cred.user.uid), { nick, avatar: "" });
+      nb.set(doc(db, "profiles", cred.user.uid), { nick, avatar: "", role });
       await nb.commit();
 
       $("createMsg").textContent = "Готово ✓";

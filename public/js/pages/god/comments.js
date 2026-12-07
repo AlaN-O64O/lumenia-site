@@ -159,7 +159,7 @@ export async function initComments() {
     }
 
     body.append(head, text, acts, slot);
-    node.append(avatarCircle(p.avatar, c.author, "cm-ava"), body);
+    node.append(avatarCircle(p.avatar, c.author, "cm-ava", p.role), body);
     return node;
   }
 

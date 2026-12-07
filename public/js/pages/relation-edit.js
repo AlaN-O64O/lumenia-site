@@ -7,13 +7,13 @@ import { $ } from "../lib/dom.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
-import { parseVer, entryFlag, versionsOf, versionOf, getVersion } from "../versions/engine.js";
+import { parseVer, entryFlag, versionsOf, versionOf, getVersion, forcedOf } from "../versions/engine.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
 
 const params = new URLSearchParams(location.search);
-const entryVersion = parseVer(params.get("v"));   // версия, в которую попадёт новая запись (&v=…)
+let entryVersion = parseVer(params.get("v"));   // версия, в которую попадёт новая запись (&v=…)
 const charId = params.get("char");
 const relId = params.get("id");
 $("cancel").href = "god.html?id=" + charId + "&tab=relations";
@@ -32,6 +32,9 @@ try {
     if (s.exists()) entry = s.data();
   }
 } catch (e) { /* нет доступа */ }
+
+// У персонажа версия включена навсегда: отношения всегда попадают в неё, в обычную форму добавить нельзя (даже по прямой ссылке)
+if (ch && forcedOf(ch, charId)) entryVersion = forcedOf(ch, charId);
 
 const isAdmin = me.isAdmin;
 const isOwner = !!ch && !!me.user && (ch.ownerUids || []).includes(me.user.uid);

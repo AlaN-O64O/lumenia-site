@@ -11,6 +11,7 @@ import { BASE_FIELDS, buildFields, readFields } from "../lib/character-fields.js
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { ANKETA_TEMPLATE } from "../config/anketa-template.js";
 import { cleanHtml } from "../lib/sanitize.js";
+import { forcedOf } from "../versions/engine.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -19,8 +20,17 @@ const me = await userReady;
 const id = new URLSearchParams(location.search).get("id");
 const isNew = !id;
 
+// Если у персонажа версия включена навсегда (искажённая форма Пьера), обычную анкету правят только админы Premium
+let lockedForOthers = false;
+if (id && me.isAdmin && !me.isPremium) {
+  try {
+    const s = await getDoc(doc(db, "characters", id));
+    if (s.exists()) lockedForOthers = !!forcedOf(s.data(), id);
+  } catch (e) { /* нет доступа — обычная проверка ниже */ }
+}
+
 // Править существующего может только админ; предложить нового — любой вошедший участник
-if (!(me.isAdmin || (isNew && me.user))) {
+if (lockedForOthers || !(me.isAdmin || (isNew && me.user))) {
   $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");

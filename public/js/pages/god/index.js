@@ -52,7 +52,7 @@ if (!c) {
 
   const me = await userReady;
   state.me = me;
-  if (me.isAdmin) {
+  if (me.isAdmin && (me.isPremium || !forced)) {
     $("editBtn").href = "edit/god-edit.html?id=" + id;
     $("editBtn").classList.remove("hidden");
   }

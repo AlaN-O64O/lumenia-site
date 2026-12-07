@@ -17,6 +17,7 @@ import { initEntries, LORE, EXTRA } from "./entries.js";
 import { initRelations } from "./relations.js";
 import { initTabs } from "./tabs.js";
 import { showOwners } from "./owners.js";
+import { initComments } from "./comments.js";
 
 loadFonts();
 
@@ -92,6 +93,8 @@ if (!c) {
 
   await renderVersion(startView);
   initTabs();
+  
+  initComments().catch((e) => { $("comments").classList.add("hidden"); console.warn("Комментарии:", e); });
 
   // Переключатель версий: по кнопке на каждую существующую версию
   if (versionsOf(c).length === 0) {

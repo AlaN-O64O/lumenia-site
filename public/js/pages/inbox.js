@@ -139,6 +139,27 @@ if (!me.user) {
       return;
     }
 
+    // Комментарий под персонажем: текст (если ещё не удалён) и ссылка на страницу
+    if (n.type.startsWith("comment_")) {
+      let cm = null;
+      try {
+        const s = await getDoc(doc(db, "characters", n.charId, "comments", n.reqId));
+        if (s.exists()) cm = s.data();
+      } catch (e) { /* нет доступа */ }
+      if (!cm) {
+        body.append(el("p", "muted", "Комментарий уже удалён."));
+      } else {
+        const text = el("div", "m-text", cm.text);
+        text.style.whiteSpace = "pre-wrap";
+        body.append(text);
+      }
+      const go = el("a", "btn-link", "Открыть персонажа");
+      go.href = "god.html?id=" + n.charId + "#comments";
+      body.append(go);
+      $("modal").classList.remove("hidden");
+      return;
+    }
+
     const isRel = n.type.startsWith("relation_");
     let r = null;
     try {

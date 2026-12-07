@@ -33,6 +33,13 @@ service cloud.firestore {
       return isMember() &&
         request.auth.uid in get(/databases/$(database)/documents/characters/$(charId)).data.ownerUids;
     }
+    // Комментарий под персонажем: как он будет после записи / какой он сейчас (для проверки уведомлений)
+    function commentAfter(charId, cid) {
+      return getAfter(/databases/$(database)/documents/characters/$(charId)/comments/$(cid)).data;
+    }
+    function commentNow(charId, cid) {
+      return get(/databases/$(database)/documents/characters/$(charId)/comments/$(cid)).data;
+    }
 
     // Мир: карта и локации. Читают все, правят только админы
     match /world/{id} {
@@ -97,7 +104,7 @@ service cloud.firestore {
         && request.resource.data.actorNick == myNick()
         && request.resource.data.createdAt == request.time
         && request.resource.data.read == false
-        && request.resource.data.type in ['request_sent', 'request_new', 'request_approved', 'request_rejected', 'admin_approved', 'admin_rejected', 'relation_sent', 'relation_new', 'relation_approved', 'relation_rejected', 'news']
+        && request.resource.data.type in ['request_sent', 'request_new', 'request_approved', 'request_rejected', 'admin_approved', 'admin_rejected', 'relation_sent', 'relation_new', 'relation_approved', 'relation_rejected', 'news', 'comment_new', 'comment_reply']
         && (
           // Новость во входящие может разослать только её автор-админ (новость создаётся в том же пакете)
           (request.resource.data.type == 'news'
@@ -115,6 +122,20 @@ service cloud.firestore {
           || (request.resource.data.type == 'relation_rejected'
             && getAfter(/databases/$(database)/documents/characters/$(request.resource.data.charId)/relations/$(request.resource.data.reqId)).data.status == 'rejected'
             && (isAdmin() || isOwner(request.resource.data.toId)))
+          // Комментарии: уведомление шлёт сам автор комментария и только тем, кому оно по смыслу адресовано
+          || (request.resource.data.type in ['comment_new', 'comment_reply']
+            && request.resource.data.title.size() <= 200
+            && commentAfter(request.resource.data.charId, request.resource.data.reqId).authorUid == request.auth.uid
+            && (
+              // владельцу персонажа: «новый комментарий»
+              (request.resource.data.type == 'comment_new'
+                && uid in get(/databases/$(database)/documents/characters/$(request.resource.data.charId)).data.get('ownerUids', []))
+              // тому, кому ответили: автору комментария, на который ответили, или тому, кому адресован ответ на ответ
+              || (request.resource.data.type == 'comment_reply'
+                && commentAfter(request.resource.data.charId, request.resource.data.reqId).parentId != ''
+                && (uid == commentNow(request.resource.data.charId, commentAfter(request.resource.data.charId, request.resource.data.reqId).parentId).authorUid
+                    || uid == commentAfter(request.resource.data.charId, request.resource.data.reqId).get('replyToUid', '')))
+            ))
         );
     }
 
@@ -186,6 +207,31 @@ service cloud.firestore {
         && request.resource.data.kind in ['fact', 'headcanon', 'note', 'other']
         && request.resource.data.html.size() <= 100000
         && request.resource.data.title.size() <= 150
+      );
+    }
+
+    // Комментарии под персонажем: общие для всех его вкладок и версий
+    match /characters/{id}/comments/{cid} {
+      allow read: if isAdmin() ||
+        get(/databases/$(database)/documents/characters/$(id)).data.archived == false;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['text', 'author', 'authorUid', 'parentId', 'replyToNick', 'replyToUid', 'createdAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.author == myNick()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+        && request.resource.data.parentId is string
+        && request.resource.data.replyToNick is string && request.resource.data.replyToNick.size() <= 30
+        && request.resource.data.replyToUid is string && request.resource.data.replyToUid.size() <= 40
+        // отвечать можно только на комментарий верхнего уровня
+        && (request.resource.data.parentId == ''
+            || commentNow(id, request.resource.data.parentId).parentId == '');
+      // удаляют: автор, владелец персонажа, админ; ответы ещё и автор комментария, на который ответили
+      allow delete: if request.auth != null && (
+        isAdmin() || isOwner(id) || request.auth.uid == resource.data.authorUid
+        || (resource.data.parentId != ''
+            && commentNow(id, resource.data.parentId).authorUid == request.auth.uid)
       );
     }
 

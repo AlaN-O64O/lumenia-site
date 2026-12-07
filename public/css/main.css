@@ -32,6 +32,7 @@
 @import url("pages/members-news.css");
 @import url("pages/world.css");
 @import url("pages/requests-compare.css");
+@import url("pages/comments.css");
 
 /* 3. Темы день/ночь и обои */
 @import url("themes/day-night.css");

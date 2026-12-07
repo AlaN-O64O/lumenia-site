@@ -58,6 +58,10 @@ export function noticeText(n) {
       return { icon: "✅", title: "Отношения приняты: " + pair, sub: "Ответил(а): " + n.actorNick };
     case "relation_rejected":
       return { icon: "↩️", title: "Отношения не приняты: " + pair, sub: "Ответил(а): " + n.actorNick + ". Открой, чтобы прочитать комментарий" };
+    case "comment_new":
+      return { icon: "💬", title: n.authorNick + " оставил(а) комментарий под " + ch, sub: n.title || "" };
+    case "comment_reply":
+      return { icon: "↩️", title: n.authorNick + " ответил(а) тебе под " + ch, sub: n.title || "" };
     case "news":
       return { icon: "📣", title: n.title || "Новость", sub: "Новость от " + (n.actorNick || n.authorNick || "админа") };
     default:

@@ -90,4 +90,42 @@ body.fusion-page #fire { opacity: .85; }
 }
 @media (prefers-reduced-motion: reduce) {
   #fire i, #fire b, .god.fusion::before, .god-card.fusion::before { animation: none !important; }
+  .swap.burn, .swap.rise { animation: none !important; }
+  .cinder { display: none; }
+}
+
+/* ── Сгорание и возрождение из пепла (смена версии Слияния) ── */
+.swap.burn {
+  animation: burn-out .75s cubic-bezier(.5, 0, .8, .4) forwards;
+  -webkit-mask-image: linear-gradient(to top, transparent 40%, #000 60%);
+  mask-image: linear-gradient(to top, transparent 40%, #000 60%);
+  -webkit-mask-size: 100% 250%; mask-size: 100% 250%;
+}
+@keyframes burn-out {
+  0%   { -webkit-mask-position: 0 0; mask-position: 0 0; transform: none;
+         filter: brightness(1) sepia(0) saturate(1) hue-rotate(0deg) blur(0) drop-shadow(0 0 0 transparent); }
+  35%  { filter: brightness(1.8) sepia(1) saturate(5) hue-rotate(-15deg) blur(0) drop-shadow(0 0 8px #ff8a1f); }
+  100% { -webkit-mask-position: 0 100%; mask-position: 0 100%; transform: translateY(-10px);
+         filter: brightness(.4) sepia(1) saturate(6) hue-rotate(-15deg) blur(3px) drop-shadow(0 0 14px #ff5a00); }
+}
+.swap.rise { animation: rise-in .95s ease-out both; }
+@keyframes rise-in {
+  0%   { opacity: 0; transform: translateY(26px) scale(.96);
+         filter: brightness(3) sepia(1) saturate(6) hue-rotate(-15deg) blur(8px) drop-shadow(0 0 18px #ff8a1f); }
+  55%  { opacity: 1;
+         filter: brightness(1.6) sepia(.6) saturate(3) hue-rotate(-8deg) blur(1px) drop-shadow(0 0 12px #ff8a1f); }
+  100% { opacity: 1; transform: none;
+         filter: brightness(1) sepia(0) saturate(1) hue-rotate(0deg) blur(0) drop-shadow(0 0 0 transparent); }
+}
+
+/* Искры и пепел */
+.cinder {
+  position: fixed; z-index: 9999; width: 4px; height: 4px; border-radius: 50%; pointer-events: none;
+  background: #ffd27a; box-shadow: 0 0 8px 2px #ff8a1f; opacity: 0;
+  animation: cinder var(--d) ease-out var(--dl) forwards;
+}
+@keyframes cinder {
+  0%   { opacity: 0; transform: translate(0, 0); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), -90px) scale(.3); }
 }

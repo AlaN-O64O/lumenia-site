@@ -48,6 +48,7 @@ export const VERSIONS = [
     editors: { premium: true, uidsField: "fusionEditors" },   // правит админ Premium и те, кто записан в fusionEditors у этого бога
     button: { className: "sun-btn", html: SUN_BUTTON_HTML },
     mount: mountFire,                         // пламя на фоне страницы, когда у бога есть Слияние
+    swapFx: { out: "burn", in: "rise", ms: 750 },   // анимация смены: сгорание → возрождение
     texts: {
       hintOn: "Развеять Слияние", hintOff: "Показать Слияние",
       heading: "Слияние: ", headingNew: "Новое Слияние: ",

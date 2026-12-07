@@ -5,7 +5,7 @@ import { db } from "../core/firebase.js";
 import { collection, query, where, getDocs } from "../core/sdk/firestore.js";
 import { $, el, sleep } from "../lib/dom.js";
 import {
-  hasVersion, versionsOf, dataOf, versionOf, createVersionSwitch, setThemeClass, decorRow
+  hasVersion, versionsOf, dataOf, versionOf, createVersionSwitch, setThemeClass, decorRow, swapView
 } from "../versions/engine.js";
 
 const list = $("list");
@@ -92,12 +92,12 @@ function makeRow(g) {
   const sw = createVersionSwitch({
     c: g, current: on0,
     onChange: async (k) => {
+      const prev = shownVersion[g.id] || "";
       shownVersion[g.id] = k;
-      setThemeClass(row, k);
-      link.classList.add("swap", "out");
-      await sleep(200);
-      paint(k);
-      link.classList.remove("out");
+      await swapView([link], prev, k, async () => {
+        setThemeClass(row, k);
+        paint(k);
+      });
     }
   });
   if (sw) row.append(sw);
@@ -137,12 +137,12 @@ function makeCard(g) {
   const sw = createVersionSwitch({
     c: g, current: on0,
     onChange: async (k) => {
+      const prev = shownVersion[g.id] || "";
       shownVersion[g.id] = k;
-      setThemeClass(card, k);
-      pic.classList.add("swap", "out"); link.classList.add("swap", "out");
-      await sleep(200);
-      paint(k);
-      pic.classList.remove("out"); link.classList.remove("out");
+      await swapView([pic, link], prev, k, async () => {
+        setThemeClass(card, k);
+        paint(k);
+      });
     }
   });
   if (sw) info.append(sw);

@@ -9,7 +9,7 @@ import { cleanHtml } from "../../lib/sanitize.js";
 import { $, el, sleep } from "../../lib/dom.js";
 import {
   hasVersion, versionsOf, versionsFor, versionOf, canEditVersion, parseVer,
-  createVersionSwitch, applyPageTheme, mountVersionFx, flash, runAnketaEffects
+  createVersionSwitch, applyPageTheme, mountVersionFx, flash, runAnketaEffects, swapView
 } from "../../versions/engine.js";
 import { state, vq } from "./state.js";
 import { renderGallery } from "./gallery.js";
@@ -108,11 +108,10 @@ if (!c) {
         busy = true;
         flash(k || state.view);                                   // вспышка цвета той версии, которую включают или выключают
         const parts = [$("gallery"), $("name"), $("title"), $("quote"), $("pager")];
-        parts.forEach((p) => p.classList.add("swap", "out"));     // содержимое растворяется…
-        await sleep(220);
-        applyPageTheme($("page"), k);                             // …включаются цвета…
-        await renderVersion(k);                                   // …подставляется другая версия…
-        parts.forEach((p) => p.classList.remove("out"));          // …и проявляется
+        await swapView(parts, state.view, k, async () => {
+          applyPageTheme($("page"), k);
+          await renderVersion(k);
+        });
         const u = new URL(location.href);                         // ссылку можно отправить другу
         if (k) u.searchParams.set("v", k); else u.searchParams.delete("v");
         history.replaceState(null, "", u);

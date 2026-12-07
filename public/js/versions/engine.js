@@ -9,6 +9,7 @@
 // ══════════════════════════════════════════════════════════════════════════════════════════
 import { VERSIONS, EFFECTS } from "../config/character-features.js";
 import { installThemes } from "./theme.js";
+import { sleep } from "../lib/dom.js";
 
 // ───── Подготовка реестра: заполняем недостающее значениями по умолчанию ─────
 const defaultTexts = (L) => ({
@@ -196,6 +197,38 @@ export function createVersionSwitch({ c, current = "", onChange }) {
     box.append(btns[k]);
   }
   return box;
+}
+
+// Искры над сгорающими блоками
+function burnEmbers(els) {
+  for (const e of els) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const n = Math.min(16, 4 + Math.round(r.width / 40));
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement("b");
+      b.className = "cinder";
+      b.style.cssText = `left:${r.left + Math.random() * r.width}px;top:${r.top + Math.random() * r.height}px;` +
+        `--dx:${Math.round(Math.random() * 60 - 30)}px;--d:${(0.7 + Math.random() * 0.8).toFixed(2)}s;--dl:${(Math.random() * 0.4).toFixed(2)}s`;
+      document.body.append(b);
+      setTimeout(() => b.remove(), 1600);
+    }
+  }
+}
+
+// Смена версии с анимацией. els — что меняем, from/to — версия до и после,
+// apply — async-функция, которая подставляет новое содержимое (пока блоки невидимы).
+export async function swapView(els, from, to, apply) {
+  const fx = byId.get(to)?.swapFx || byId.get(from)?.swapFx;   // Слияние включают или выключают — горим
+  const out = fx ? fx.out : "out";
+  els.forEach((e) => e.classList.add("swap", out));
+  if (fx) burnEmbers(els);
+  await sleep(fx ? fx.ms : 200);
+  await apply();
+  els.forEach((e) => {
+    e.classList.remove(out);
+    if (fx) { e.classList.add(fx.in); setTimeout(() => e.classList.remove(fx.in), 1000); }
+  });
 }
 
 // ───── Эффекты без кнопки (Хаос…) ─────

@@ -328,5 +328,26 @@ service cloud.firestore {
             || request.resource.data.image.matches('https://res.cloudinary.com/.*'));
       allow delete: if isAdmin();
     }
+
+    // Сюжет: разделы, ветки и главы (story), тексты глав (storyText). Читают все, правят только админы
+    match /story/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.type in ['section', 'branch', 'chapter']
+        && request.resource.data.parentId is string
+        && request.resource.data.order is number
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 100
+        && request.resource.data.desc.size() <= 300
+        && (request.resource.data.image == '' || request.resource.data.image.matches('https://res.cloudinary.com/.*'));
+      allow delete: if isAdmin();
+    }
+    match /storyText/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.html is string
+        && request.resource.data.html.size() <= 100000;
+      allow delete: if isAdmin();
+    }
   }
 }

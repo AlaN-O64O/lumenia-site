@@ -1,0 +1,145 @@
+/* ═══ СЮЖЕТ: разделы → ветки → хронология глав ═══ */
+.story-page { padding-bottom: 60px; }
+.story-stage { margin-top: 12px; }
+
+/* Общее */
+.st-name { font-size: 20px; font-weight: 700; }
+.st-desc { color: var(--muted); font-size: 14px; margin-top: 4px; white-space: pre-line; }
+.st-head-desc { margin: 0 4px 6px; }
+.st-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.st-cur { margin-top: 8px; font-size: 14px; color: var(--accent); }
+.st-cur-lab { color: var(--muted); }
+.st-new {
+  margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  letter-spacing: .04em; background: var(--accent); color: var(--on-accent, #fff); vertical-align: middle;
+  animation: st-pulse 2s ease-in-out infinite;
+}
+@keyframes st-pulse { 50% { opacity: .6; } }
+
+/* Кнопки админа на карточке: ◀ ▶ ✎ */
+.st-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }
+.st-tool {
+  width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; font-size: 13px; line-height: 1;
+  display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff;
+}
+.st-tool:hover { background: var(--accent); color: var(--on-accent, #fff); }
+
+/* Плитка «+ Добавить» */
+.st-add {
+  display: grid; place-items: center; text-align: center; min-height: 64px; padding: 10px;
+  border: 2px dashed var(--card-line); border-radius: 20px; color: var(--muted); cursor: pointer;
+  transition: border-color .2s, color .2s;
+}
+.st-add:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── ТЕЛЕФОН: лента вниз, ветки раскрываются под выбранным ── */
+.st-list { display: flex; flex-direction: column; gap: 14px; }
+.st-banner {
+  position: relative; display: flex; align-items: center; gap: 14px; padding: 16px;
+  background: var(--panel); border: 2px solid var(--card-line); border-radius: 20px;
+  color: var(--text); cursor: pointer; transition: border-color .2s, transform .2s;
+}
+.st-banner:hover, .st-banner.on { border-color: var(--accent); }
+.st-ico {
+  flex: none; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: var(--field);
+  border: 2px solid var(--card-line); display: grid; place-items: center; font-size: 24px; color: var(--accent);
+}
+.st-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-bt { min-width: 0; flex: 1; padding-right: 30px; }
+.st-chev { flex: none; color: var(--muted); font-size: 22px; transition: transform .25s; }
+.st-banner.on .st-chev { transform: rotate(90deg); }
+.st-sub {
+  margin: 12px 0 4px 16px; padding-left: 14px; border-left: 2px solid var(--card-line);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.st-line { padding: 4px 0; }
+.st-ch { position: relative; padding: 12px 40px 12px 38px; cursor: pointer; border-radius: 12px; }
+.st-ch:hover { background: var(--panel-hover); }
+.st-ch::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--card-line); }
+.st-ch.is-first::before { top: 50%; }
+.st-ch.is-last::before { bottom: 50%; }
+.st-ch.is-first.is-last::before { display: none; }
+.st-ch::after {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+  border-radius: 50%; border: 3px solid var(--accent); background: var(--panel-solid, var(--bg));
+  transition: transform .2s, background .2s;
+}
+.st-ch:hover::after { background: var(--accent); transform: scale(1.15); }
+.st-ch.cur::after { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.st-ch-t { font-weight: 600; }
+.st-ch-d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.st-ch .st-tools { top: 50%; right: 4px; transform: translateY(-50%); }
+.st-line .st-add { margin: 8px 0 0 30px; min-height: 48px; border-radius: 14px; }
+
+/* ── КОМПЬЮТЕР: карточки вправо-влево, сверху «хлебные крошки» ── */
+.story-crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
+.crumb {
+  margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 14px;
+  background: var(--panel); border: 1px solid var(--card-line); color: var(--text);
+}
+.crumb:hover { border-color: var(--accent); }
+.crumb.cur { border-color: var(--accent); cursor: default; }
+.crumb-sep { color: var(--muted); }
+
+.st-row, .st-tl { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
+.st-row { gap: 22px; padding: 12px 6px 22px; }
+.st-card {
+  position: relative; flex: none; width: 270px; aspect-ratio: 2 / 3; scroll-snap-align: start;
+  display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
+  background: var(--panel); border: 3px solid var(--card-line); border-radius: 28px;
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+.st-card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+.st-card-pic {
+  flex: 0 0 58%; overflow: hidden; background: #0d0a14; border-bottom: 3px solid var(--card-line);
+  display: grid; place-items: center; font-size: 64px; color: var(--accent);
+}
+.st-card-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+.st-card-info { padding: 12px 16px 14px; min-height: 0; overflow: hidden; }
+.st-row > .st-add { flex: none; width: 270px; aspect-ratio: 2 / 3; border-radius: 28px; font-size: 18px; scroll-snap-align: start; }
+
+/* Хронология на компьютере: простые карточки на линии */
+.st-tl { gap: 16px; padding: 12px 6px 22px; }
+.st-tc { position: relative; flex: none; width: 210px; padding-top: 24px; scroll-snap-align: start; cursor: pointer; }
+.st-tc::before { content: ""; position: absolute; top: 7px; left: -8px; right: -8px; height: 2px; background: var(--card-line); }
+.st-tc.is-first::before { left: 14px; }
+.st-tc.is-last::before { right: calc(100% - 14px); }
+.st-tc.is-first.is-last::before { display: none; }
+.st-tc::after {
+  content: ""; position: absolute; top: 0; left: 6px; width: 16px; height: 16px; border-radius: 50%;
+  border: 3px solid var(--accent); background: var(--panel-solid, var(--bg)); transition: transform .2s, background .2s;
+}
+.st-tc:hover::after { background: var(--accent); transform: scale(1.15); }
+.st-tc.cur::after { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.st-tc-box {
+  position: relative; background: var(--panel); border: 2px solid var(--card-line); border-radius: 16px;
+  padding: 12px 14px; min-height: 92px; transition: transform .2s, border-color .2s;
+}
+.st-tc:hover .st-tc-box { transform: translateY(-3px); border-color: var(--accent); }
+.st-tc-n { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.st-tc .st-tools { top: 6px; right: 6px; }
+.st-tc .st-tool { width: 26px; height: 26px; font-size: 11px; }
+.st-tl > .st-add { flex: none; width: 160px; align-self: flex-start; margin-top: 24px; min-height: 92px; border-radius: 16px; }
+
+/* ── Плавные переходы между уровнями (View Transitions) ── */
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+/* запасной вариант для старых браузеров: просто плавно проявляется */
+.story-stage.nvt > * { animation: st-in .3s both; }
+@keyframes st-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Окно главы */
+#chModal:not(.hidden) .modal-box, #fmModal:not(.hidden) .modal-box, #edModal:not(.hidden) .modal-box { animation: st-pop .25s both; }
+@keyframes st-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.story-nav .story-spacer { flex: 1; }
+.story-nav button:disabled { opacity: .35; cursor: default; }
+.story-thumb { width: 90px; height: 90px; object-fit: cover; border-radius: 14px; }
+#fmModal textarea {
+  width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 8px; resize: vertical;
+  font-size: 16px; font-family: inherit; background: var(--field); color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-new, .story-stage.nvt > *, .modal-box { animation: none !important; }
+  .st-card, .st-banner, .st-tc-box, .st-chev { transition: none !important; }
+}

@@ -139,7 +139,7 @@ exports.requestToTelegram = onDocumentCreated(
     const r = event.data && event.data.data();
     if (!r) return;
     const link = SITE_URL.value() + "/admin.html?tab=requests&req=" + event.params.id;
-        let text = (r.type === "newchar" ? "🆕 <b>Заявка на нового персонажа</b>\n" : "📝 <b>Заявка на правку анкеты</b>\n") +
+    let text = (r.type === "newchar" ? "🆕 <b>Заявка на нового персонажа</b>\n" : "📝 <b>Заявка на правку анкеты</b>\n") +
       "Персонаж: <b>" + esc(r.charName || "?") + "</b>" + (r.version === "infected" ? " (заражённая версия)" : r.version === "fusion" ? " (Слияние)" : "") + "\n" +
       "От: " + esc(r.authorNick || "?");
     if (r.comment) text += "\nКомментарий: " + esc(String(r.comment).slice(0, 500));

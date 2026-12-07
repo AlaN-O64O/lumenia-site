@@ -7,7 +7,7 @@ import { $ } from "../lib/dom.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
-import { parseVer, entryFlag } from "../versions/engine.js";
+import { parseVer, entryFlag, versionsOf, versionOf, getVersion } from "../versions/engine.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -72,6 +72,27 @@ if (!allowed) {
     }
   }
 
+  // Версия адресата: если у выбранного персонажа есть версии (заражённая, Слияние, Дробление…), отношения можно привязать к ним
+  const verSel = $("targetVer");
+  const fillVersions = () => {
+    verSel.innerHTML = "";
+    const t = targets.find((x) => x.id === sel.value);
+    const ids = t ? versionsOf(t) : [];
+    $("targetVerBox").classList.toggle("hidden", !!relId || ids.length === 0);   // при правке адресат не меняется
+    if (!t || ids.length === 0) return;
+    const base = document.createElement("option");
+    base.value = "";
+    base.textContent = "Обычная версия · " + (t.name || "");
+    verSel.append(base);
+    for (const vid of ids) {
+      const o = document.createElement("option");
+      o.value = vid;
+      o.textContent = getVersion(vid).label + " · " + versionOf(t, vid).name;
+      verSel.append(o);
+    }
+  };
+  if (!relId) { sel.onchange = fillVersions; fillVersions(); }
+
   const quill = createAnketaEditor("#quill", setStatus);
   if (entry) quill.clipboard.dangerouslyPasteHTML(cleanHtml(entry.html));
 
@@ -88,12 +109,13 @@ if (!allowed) {
     $("saveBtn").disabled = true;
     try {
       const toId = relId ? entry.toId : sel.value;
-      // адресат: имя, аватарка, владельцы
+      // адресат: имя, аватарка, версия, владельцы
       const found = targets.find((t) => t.id === toId);
-      const toName = relId ? entry.toName : found.name;
-      const toAvatar = found ? found.avatar || "" : (entry ? entry.toAvatar || "" : "");
+      const toVer = relId ? entry.toVer || "" : parseVer(verSel.value);   // версия адресата ("" — обычная)
+      const tv = found ? versionOf(found, toVer) : null;                 // имя и аватарка именно этой версии
+      const toName = relId ? entry.toName : tv.name;
+      const toAvatar = tv ? tv.avatar || "" : (entry ? entry.toAvatar || "" : "");
       const targetOwners = found ? found.ownerUids || [] : [];
-      const ownsTarget = targetOwners.includes(me.user.uid);
 
       const batch = writeBatch(db);
       let relRef, status, notify;
@@ -110,7 +132,7 @@ if (!allowed) {
         notify = !auto;
         batch.set(relRef, {
           ...entryFlag(entryVersion),
-          toId, toName, toAvatar, title, html, status,
+          toId, toName, toAvatar, toVer, title, html, status,
           author: me.nick,
           authorUid: me.user.uid,
           createdAt: serverTimestamp()

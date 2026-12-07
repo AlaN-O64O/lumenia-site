@@ -216,7 +216,7 @@ export function relationView(r, ctx) {
   from.href = "god.html?id=" + ctx.charId;
   from.style.color = "var(--accent)";
   const to = el("a", "", r.toName || "персонаж");
-  to.href = "god.html?id=" + r.toId;
+  to.href = "god.html?id=" + r.toId + (r.toVer ? "&v=" + r.toVer : "");
   to.style.color = "var(--accent)";
   const badge = el("span", "badge" + (r.status === "rejected" ? " red" : ""), REL_STATUS[r.status] || r.status);
   meta.append("Отношения: ", from, " → ", to,

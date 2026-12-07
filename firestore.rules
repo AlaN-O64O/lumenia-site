@@ -240,8 +240,9 @@ service cloud.firestore {
       allow read: if resource.data.status == 'approved' || isAdmin()
         || isOwner(id) || isOwner(resource.data.toId);
       allow create: if request.auth != null && (isAdmin() || isOwner(id))
-        && request.resource.data.keys().hasOnly(['toId', 'toName', 'toAvatar', 'title', 'html', 'status', 'author', 'authorUid', 'createdAt', 'infected', 'fusion', 'ver'])
+        && request.resource.data.keys().hasOnly(['toId', 'toName', 'toAvatar', 'toVer', 'title', 'html', 'status', 'author', 'authorUid', 'createdAt', 'infected', 'fusion', 'ver'])
         && (!('ver' in request.resource.data) || (request.resource.data.ver is string && request.resource.data.ver.size() <= 25))
+        && (!('toVer' in request.resource.data) || (request.resource.data.toVer is string && request.resource.data.toVer.size() <= 25))
         && request.resource.data.toId != id
         && exists(/databases/$(database)/documents/characters/$(request.resource.data.toId))
         && request.resource.data.authorUid == request.auth.uid

@@ -3,7 +3,7 @@ import { db } from "../../core/firebase.js";
 import { doc, collection, getDocs, query, where, deleteDoc } from "../../core/sdk/firestore.js";
 import { $, el, fmt, avatarCircle } from "../../lib/dom.js";
 import { richView } from "../../lib/rich-view.js";
-import { entryVer, decorCorner } from "../../versions/engine.js";
+import { entryVer, decorCorner, getVersion } from "../../versions/engine.js";
 import { state, vq } from "./state.js";
 import { entryActions } from "./entry-actions.js";
 
@@ -44,9 +44,10 @@ export async function initRelations() {
 
     // шапка: аватарка и имя адресата (ссылка на его страницу)
     const head = el("a", "rel-head");
-    head.href = "god.html?id=" + e.toId;
+    head.href = "god.html?id=" + e.toId + (e.toVer ? "&v=" + e.toVer : "");   // ссылка открывает нужную версию
     head.append(avatarCircle(e.toAvatar, e.toName), el("span", "", "→ " + (e.toName || "персонаж")));
     top.append(head);
+    if (e.toVer && getVersion(e.toVer)) top.append(el("span", "kind-badge", "версия: " + getVersion(e.toVer).label));
 
     if (e.status !== "approved") {
       top.append(el("span", "badge" + (e.status === "rejected" ? " red" : ""),

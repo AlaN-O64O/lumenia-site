@@ -28,3 +28,22 @@
     background: var(--panel-solid, var(--panel)); border-radius: 12px 12px 0 0; border-bottom: 1px solid currentColor;
   }
 }
+
+/* ── Изменения в полях (имя, титул, цитата, аватарка, арты) ── */
+.diff { margin: 10px 0 14px; }
+.diff-row { margin-top: 12px; }
+.diff-name { font-weight: 600; margin-bottom: 6px; }
+.diff-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.diff-col { border: 2px solid; border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+.diff-col.old { border-color: #a4485a; }
+.diff-col.new { border-color: #3f9e6a; }
+.diff-tag { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.diff-col.old .diff-tag { color: #ff9aa9; }
+.diff-col.new .diff-tag { color: #7fe0a8; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumb { display: block; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; outline: 2px solid transparent; outline-offset: 2px; }
+.thumb.round { border-radius: 50%; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb.gone { outline-color: #ff6b81; opacity: .6; }
+.thumb.added { outline-color: #4cd68a; }
+@media (max-width: 600px) { .diff-cols { grid-template-columns: 1fr; } }

@@ -20,6 +20,8 @@ const TG_WORKER = "https://lumenia-tg.alimzangabbasov1.workers.dev/";
 export async function tgPush(kind, id) {
   try {
     const token = await auth.currentUser.getIdToken();
-    await fetch(TG_WORKER, { method: "POST", body: JSON.stringify({ kind, id, token }) });
+    const r = await fetch(TG_WORKER, { method: "POST", body: JSON.stringify({ kind, id, token }) });
+    const answer = await r.text();
+    if (answer !== "ok") console.warn("Telegram:", r.status, answer);   // что ответил воркер
   } catch (e) { console.warn("Telegram:", e); }
 }

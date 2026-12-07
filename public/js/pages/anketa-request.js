@@ -1,9 +1,10 @@
-// Страница anketa-request.html
+// Страница anketa-request.html: предложить правку персонажа (все поля обычной анкеты) или анкеты версии
 import { userReady } from "../core/header.js";
 import { db, tgPush } from "../core/firebase.js";
 import { pushNotice, adminUids } from "../core/notify.js";
 import { collection, doc, getDoc, writeBatch, serverTimestamp } from "../core/sdk/firestore.js";
 import { $ } from "../lib/dom.js";
+import { BASE_FIELDS, buildFields, readFields } from "../lib/character-fields.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
@@ -12,7 +13,8 @@ import { parseVer, dataOf } from "../versions/engine.js";
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
 
-const charId = new URLSearchParams(location.search).get("char");
+const params = new URLSearchParams(location.search);
+const charId = params.get("char");
 $("cancel").href = "god.html?id=" + charId;
 
 const me = await userReady;
@@ -26,20 +28,27 @@ try {
 } catch (e) { /* нет доступа */ }
 
 const isOwner = !!ch && !!me.user && (ch.ownerUids || []).includes(me.user.uid);
+const norm = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
 
 if (!isOwner) {
   $("denied").textContent = me.isAdmin
-    ? "Ты админ: правь анкету напрямую кнопкой «Редактировать» на странице персонажа."
+    ? "Ты админ: правь персонажа напрямую кнопкой «Редактировать» на странице персонажа."
     : "Предлагать правки может только владелец персонажа.";
   $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
-  $("heading").textContent = "Правка анкеты · " + ch.name;
+
+  const reqVersion = parseVer(params.get("v")) || "normal";   // "normal" — обычная анкета
+  const isNormal = reqVersion === "normal";
+  $("heading").textContent = (isNormal ? "Правка персонажа" : "Правка анкеты") + " · " + ch.name;
+
+  // Короткие поля правятся только у обычной анкеты (у версий предлагается правка анкеты)
+  const baseFields = {};
+  for (const [k] of BASE_FIELDS) baseFields[k] = norm(ch[k]);
+  if (isNormal) buildFields({ fields: BASE_FIELDS, target: $("fields"), prefix: "f-", source: ch, setStatus });
 
   const quill = createAnketaEditor("#quill", setStatus);
-
-  const reqVersion = parseVer(new URLSearchParams(location.search).get("v")) || "normal";   // "normal" — обычная анкета
-  const baseHtml = cleanHtml((reqVersion === "normal" ? ch.anketa : (dataOf(ch, reqVersion) || {}).anketa) || "");
+  const baseHtml = cleanHtml((isNormal ? ch.anketa : (dataOf(ch, reqVersion) || {}).anketa) || "");
   quill.clipboard.dangerouslyPasteHTML(baseHtml);
 
   $("sendBtn").onclick = async () => {
@@ -47,8 +56,17 @@ if (!isOwner) {
     const empty = quill.getText().trim() === "" && !quill.root.querySelector("img");
     if (empty) { $("error").textContent = "Анкета пустая."; return; }
 
+    let newFields = null;
+    if (isNormal) {
+      const raw = readFields(BASE_FIELDS, "f-");
+      if (!raw.name) { $("error").textContent = "Нужно хотя бы имя."; return; }
+      newFields = {};
+      for (const [k] of BASE_FIELDS) newFields[k] = norm(raw[k]);
+    }
+    const fieldsChanged = isNormal && BASE_FIELDS.some(([k]) => newFields[k] !== baseFields[k]);
+
     const newHtml = cleanHtml(quill.root.innerHTML);
-    if (newHtml === baseHtml) { $("error").textContent = "Ты ничего не поменял(а)."; return; }
+    if (newHtml === baseHtml && !fieldsChanged) { $("error").textContent = "Ты ничего не поменял(а)."; return; }
     if (newHtml.length > 150000) { $("error").textContent = "Анкета слишком большая."; return; }
 
     $("sendBtn").disabled = true;
@@ -66,6 +84,7 @@ if (!isOwner) {
         authorNick: me.nick,
         baseHtml,
         newHtml,
+        ...(isNormal ? { baseFields, newFields } : {}),
         comment: $("comment").value.trim(),
         status: "pending",
         createdAt: serverTimestamp()
@@ -84,4 +103,3 @@ if (!isOwner) {
     }
   };
 }
-  

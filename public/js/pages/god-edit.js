@@ -10,6 +10,7 @@ import { loadFonts } from "../lib/fonts.js";
 import { BASE_FIELDS, buildFields, readFields } from "../lib/character-fields.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { ANKETA_TEMPLATE } from "../config/anketa-template.js";
+import { cleanHtml } from "../lib/sanitize.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -57,13 +58,13 @@ if (!(me.isAdmin || (isNew && me.user))) {
     $("ownersBox").classList.add("hidden");
   }
 
-  // Режим заявки: участник — всегда, админ — по галочке (только у нового персонажа)
-  const wantsRequest = () => isNew && (!me.isAdmin || $("asRequest").checked);
+  // Режим заявки: участник — всегда (новый персонаж); админ — по галочке (и у нового, и при правке)
+  const wantsRequest = () => (me.isAdmin ? $("asRequest").checked : isNew);
   const syncMode = () => {
     $("commentBox").classList.toggle("hidden", !wantsRequest());
     $("saveBtn").textContent = wantsRequest() ? "Отправить на проверку" : "Сохранить";
   };
-  if (isNew && me.isAdmin) {
+  if (me.isAdmin) {
     $("asRequestBox").classList.remove("hidden");
     $("asRequest").onchange = syncMode;
   }
@@ -73,21 +74,35 @@ if (!(me.isAdmin || (isNew && me.user))) {
   const quill = createAnketaEditor("#quill", setStatus);
   if (data.anketa) setEditorHtml(quill, data.anketa); else setEditorHtml(quill, ANKETA_TEMPLATE, true);
 
-  // Отправить заявку на нового персонажа
+  const norm = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
+
+  // Заявка: на нового персонажа или на правку существующего (владельцев через заявку не меняем)
   async function sendRequest(values) {
     const reqRef = doc(collection(db, "requests"));
+    const common = {
+      authorUid: me.user.uid, authorNick: me.nick,
+      comment: $("comment").value.trim(), status: "pending", createdAt: serverTimestamp()
+    };
+    let payload, req;
+    if (isNew) {
+      payload = { type: "newchar", charName: values.name, data: values, ...common };
+      req = { id: reqRef.id, charId: "", charName: values.name, authorNick: me.nick, kind: "newchar" };
+    } else {
+      const baseFields = {}, newFields = {};
+      for (const [k] of BASE_FIELDS) { baseFields[k] = norm(data[k]); newFields[k] = norm(values[k]); }
+      const baseHtml = cleanHtml(data.anketa || "");
+      const newHtml = cleanHtml(values.anketa);
+      if (newHtml === baseHtml && BASE_FIELDS.every(([k]) => baseFields[k] === newFields[k])) {
+        throw new Error("ты ничего не поменял(а).");
+      }
+      payload = {
+        type: "anketa", version: "normal", charId: id, charName: data.name || values.name,
+        baseHtml, newHtml, baseFields, newFields, ...common
+      };
+      req = { id: reqRef.id, charId: id, charName: data.name || values.name, authorNick: me.nick };
+    }
     const batch = writeBatch(db);
-    batch.set(reqRef, {
-      type: "newchar",
-      charName: values.name,
-      authorUid: me.user.uid,
-      authorNick: me.nick,
-      data: values,
-      comment: $("comment").value.trim(),
-      status: "pending",
-      createdAt: serverTimestamp()
-    });
-    const req = { id: reqRef.id, charId: "", charName: values.name, authorNick: me.nick, kind: "newchar" };
+    batch.set(reqRef, payload);
     pushNotice(batch, db, me.user.uid, "request_sent", req, me);                 // себе: «подана»
     for (const aid of await adminUids(db)) {                                      // другим админам: «новая заявка»
       if (aid !== me.user.uid) pushNotice(batch, db, aid, "request_new", req, me);

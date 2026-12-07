@@ -18,8 +18,6 @@ if (!me.isAdmin) {
   $("denied").classList.remove("hidden");
 } else {
   $("panel").classList.remove("hidden");
-  // роль «Админ Premium» выдать может только сам Premium (так же устроены и правила базы)
-  if (me.isPremium) { $("optPremium").hidden = false; $("optPremium").disabled = false; }
 
   // ---------- Вкладки ----------
   const tabs = [...document.querySelectorAll(".atab")];
@@ -68,7 +66,7 @@ if (!me.isAdmin) {
           batch.update(doc(db, "characters", r.charId),
             getVersion(r.version)
               ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
-              : { anketa: r.newHtml, updatedAt: serverTimestamp() });
+              : { ...(r.newFields || {}), anketa: r.newHtml, updatedAt: serverTimestamp() });
         }
       }
       batch.update(doc(db, "requests", id), {
@@ -107,10 +105,17 @@ if (!me.isAdmin) {
       // предупреждение, если анкету меняли после подачи заявки
       try {
         const cs = await getDoc(doc(db, "characters", r.charId));
-        if (cs.exists() && cleanHtml((getVersion(r.version) ? (dataOf(cs.data(), r.version) || {}).anketa : cs.data().anketa) || "") !== cleanHtml(r.baseHtml || "")) {
-          body.append(el("div", "note",
-            "Внимание: после подачи заявки анкету уже меняли. " +
-            "Если принять, текущая версия на сайте будет заменена версией справа."));
+        if (cs.exists()) {
+          const cur = cs.data();
+          const curHtml = cleanHtml((getVersion(r.version) ? (dataOf(cur, r.version) || {}).anketa : cur.anketa) || "");
+          const norm = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
+          const htmlMoved = curHtml !== cleanHtml(r.baseHtml || "");
+          const fieldsMoved = !!r.baseFields && Object.keys(r.baseFields).some((k) => norm(cur[k]) !== norm(r.baseFields[k]));
+          if (htmlMoved || fieldsMoved) {
+            body.append(el("div", "note",
+              "Внимание: после подачи заявки персонажа уже меняли. " +
+              "Если принять, текущие данные на сайте будут заменены тем, что справа."));
+          }
         }
       } catch (e) { /* не страшно */ }
     }
@@ -149,7 +154,7 @@ if (!me.isAdmin) {
       (x.status === "approved" ? " · принял(а) " + (x.resolvedBy || "") : "") +
       (x.status === "rejected" ? " · вернул(а) " + (x.resolvedBy || "") : "");
     body.append(
-      el("div", "msg-title", "«" + (x.charName || "?") + "» · " + (x.type === "newchar" ? "новый персонаж" : "правка анкеты")),
+      el("div", "msg-title", "«" + (x.charName || "?") + "» · " + (x.type === "newchar" ? "новый персонаж" : x.newFields ? "правка персонажа" : "правка анкеты")),
       el("div", "msg-sub", sub),
       el("div", "msg-meta", fmt(x.createdAt))
     );

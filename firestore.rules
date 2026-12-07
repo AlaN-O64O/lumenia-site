@@ -70,12 +70,10 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isMember());
-      allow create: if isPremium()
-        || (isAdmin() && request.resource.data.get('role', 'player') != 'admin_premium');
-      allow update: if isPremium()
-        || (isAdmin()
-            && request.resource.data.get('role', 'player') != 'admin_premium'
-            && resource.data.get('role', 'player') != 'admin_premium')
+      allow create: if isAdmin() && request.resource.data.get('role', 'player') == 'player';
+      allow update: if (isAdmin()
+            && request.resource.data.get('role', 'player') == resource.data.get('role', 'player')
+            && (isPremium() || resource.data.get('role', 'player') != 'admin_premium'))
         || (
         request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar', 'bio', 'nick', 'telegram'])
@@ -238,11 +236,12 @@ service cloud.firestore {
         && (
           // правка анкеты существующего персонажа (как раньше)
           (request.resource.data.type == 'anketa'
-            && isOwner(request.resource.data.charId)
-            && request.resource.data.keys().hasOnly(['type', 'charId', 'charName', 'authorUid', 'authorNick', 'baseHtml', 'newHtml', 'comment', 'status', 'createdAt', 'version'])
+            && (isOwner(request.resource.data.charId) || isAdmin())
+            && request.resource.data.keys().hasOnly(['type', 'charId', 'charName', 'authorUid', 'authorNick', 'baseHtml', 'newHtml', 'baseFields', 'newFields', 'comment', 'status', 'createdAt', 'version'])
             && request.resource.data.newHtml.size() <= 150000
-            && request.resource.data.baseHtml.size() <= 150000)
-          // предложение нового персонажа
+            && request.resource.data.baseHtml.size() <= 150000
+            && request.resource.data.get('baseFields', {}).keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts'])
+            && request.resource.data.get('newFields', {}).keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts']))
           || (request.resource.data.type == 'newchar'
             && isMember()
             && request.resource.data.keys().hasOnly(['type', 'charName', 'authorUid', 'authorNick', 'data', 'comment', 'status', 'createdAt'])

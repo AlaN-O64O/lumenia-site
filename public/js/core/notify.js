@@ -91,7 +91,9 @@ function newcharView(r) {
 
   const row = (label, val) => { if (val) root.append(el("div", "m-label", label), el("div", "m-text", val)); };
   row("Имя", d.name); row("Титул", d.title); row("Цитата", d.quote);
-  row("Аватарка", d.avatar); row("Арты", d.arts);
+  for (const [k, label] of [["avatar", "Аватарка"], ["arts", "Арты"]]) {
+    if (d[k]) root.append(el("div", "m-label", label), valueCell(k, d[k], d[k], "new"));
+  }
 
   root.append(el("div", "m-label", "Анкета"));
   const { wrap, body } = richView(d.anketa);
@@ -108,7 +110,59 @@ function newcharView(r) {
   return root;
 }
 
-// Полное описание заявки на правку анкеты: прежняя и новая анкеты, комментарии
+// ── Сравнение коротких полей: имя, титул, цитата — текстом; аватарка и арты — картинками ──
+const FIELD_LABELS = [["name", "Имя"], ["title", "Титул"], ["quote", "Цитата"], ["avatar", "Аватарка"], ["arts", "Арты"]];
+const urlsOf = (s) => String(s || "").split(/\s+/).filter((u) => u.startsWith("https://"));
+
+function thumb(url, mark) {
+  const a = el("a", "thumb" + (mark ? " " + mark : ""));
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  const img = document.createElement("img");
+  img.src = url; img.alt = ""; img.loading = "lazy";
+  a.append(img);
+  return a;
+}
+
+// side: "old" — что было (убранные арты красным), "new" — что стало (новые арты зелёным)
+function valueCell(key, val, other, side) {
+  const cell = el("div", "diff-val");
+  if (key === "avatar") {
+    const u = urlsOf(val);
+    if (u.length) cell.append(thumb(u[0], "round")); else cell.append(el("span", "muted", "нет"));
+  } else if (key === "arts") {
+    const list = urlsOf(val), has = new Set(urlsOf(other));
+    if (!list.length) { cell.append(el("span", "muted", "нет")); return cell; }
+    const wrap = el("div", "thumbs");
+    for (const u of list) wrap.append(thumb(u, has.has(u) ? "" : side === "old" ? "gone" : "added"));
+    cell.append(wrap);
+  } else {
+    cell.append(val ? el("span", "", val) : el("span", "muted", "пусто"));
+  }
+  return cell;
+}
+
+function fieldsDiff(r) {
+  if (!r.newFields) return null;
+  const base = r.baseFields || {};
+  const rows = FIELD_LABELS.filter(([k]) => (base[k] || "") !== (r.newFields[k] || ""));
+  if (!rows.length) return null;
+  const box = el("div", "diff");
+  box.append(el("div", "m-label", "Изменения в полях"));
+  for (const [k, label] of rows) {
+    const row = el("div", "diff-row");
+    row.append(el("div", "diff-name", label));
+    const cols = el("div", "diff-cols");
+    const was = el("div", "diff-col old");
+    was.append(el("div", "diff-tag", "Было"), valueCell(k, base[k], r.newFields[k], "old"));
+    const now = el("div", "diff-col new");
+    now.append(el("div", "diff-tag", "Стало"), valueCell(k, r.newFields[k], base[k], "new"));
+    cols.append(was, now);
+    row.append(cols);
+    box.append(row);
+  }
+  return box;
+}
+
 export function requestView(r) {
   if (r.type === "newchar") return newcharView(r);
   const root = el("div");
@@ -121,12 +175,20 @@ export function requestView(r) {
   meta.append("Персонаж: ", link, " · подал(а) " + (r.authorNick || "?") + " · " + fmt(r.createdAt) + " ", badge);
   root.append(meta);
 
-  const cmp = el("div", "compare");
-  cmp.append(
-    column("Прежняя анкета", r.baseHtml, "Анкета была пустой."),
-    column("Изменённая анкета", r.newHtml, "Пусто.")
-  );
-  root.append(cmp);
+  const diff = fieldsDiff(r);
+  if (diff) root.append(diff);
+
+  // сравнение анкеты: если правили только поля, анкету не дублируем
+  if (!r.newFields || r.baseHtml !== r.newHtml) {
+    const cmp = el("div", "compare");
+    cmp.append(
+      column("Прежняя анкета", r.baseHtml, "Анкета была пустой."),
+      column("Изменённая анкета", r.newHtml, "Пусто.")
+    );
+    root.append(cmp);
+  } else {
+    root.append(el("p", "muted", "Анкета не менялась, правки только в полях выше."));
+  }
 
   if (r.comment) {
     root.append(el("div", "m-label", "Комментарий автора"), el("div", "m-text", r.comment));

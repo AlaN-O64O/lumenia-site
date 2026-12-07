@@ -1,0 +1,100 @@
+/* ИСКАЖЁННАЯ ФОРМА (id: distorted; Пьер): красный, чёрный, золото. JS-часть: js/versions/distorted/ */
+
+/* ── Кнопка: заперта, при нажатии трясётся ── */
+.ver-btn.dz-btn { filter: drop-shadow(0 0 5px rgba(209,34,52,.55)); cursor: not-allowed; }
+.dz-btn .halo { background: radial-gradient(circle, rgba(10,2,4,.95) 28%, rgba(120,10,22,.5) 55%, transparent 72%); }
+.dz-btn .face { fill: #1a0508; stroke: #d4a73a; stroke-width: 3; }
+.ver-btn.dz-btn.on { filter: drop-shadow(0 0 7px #d12234) drop-shadow(0 0 14px rgba(209,34,52,.6)); }
+.ver-btn.dz-btn.deny { animation: dz-deny .42s cubic-bezier(.36,.07,.19,.97); }
+.dz-btn.deny .face { animation: dz-redflash .42s; }
+@keyframes dz-deny {
+  10%, 50%, 90% { transform: translateX(-5px); }
+  30%, 70%      { transform: translateX(5px); }
+  100%          { transform: none; }
+}
+@keyframes dz-redflash { 50% { stroke: #ff3b4e; } }
+
+/* ── Фон страницы: грани битого зеркала + осколки ── */
+#dz-fx {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: layout paint;
+  opacity: 0; transition: opacity 1s; --mx: 0; --my: 0;
+  background:
+    linear-gradient(115deg, transparent 0 38%, rgba(212,167,58,.08) 38% 38.4%, transparent 38.4% 100%),
+    linear-gradient(62deg,  transparent 0 55%, rgba(209,34,52,.12) 55% 55.4%, transparent 55.4% 100%),
+    linear-gradient(20deg,  transparent 0 71%, rgba(212,167,58,.06) 71% 71.3%, transparent 71.3% 100%),
+    linear-gradient(160deg, #1d0409 0 30%, #0b0406 30% 62%, #170509 62% 100%);
+}
+body.v-distorted-page #dz-fx { opacity: 1; }
+
+/* Содержимое страницы — над фоном (иначе фон закроет текст и карточки) */
+body.v-distorted-page main { position: relative; z-index: 1; }
+
+#dz-fx i {
+  position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s);
+  transform: rotate(var(--r));
+  translate: calc(var(--mx) * var(--k) * 1px) calc(var(--my) * var(--k) * 1px);   /* параллакс (на телефоне --mx = 0) */
+  clip-path: polygon(50% 0, 100% 75%, 12% 100%);
+  background: linear-gradient(135deg, rgba(212,167,58,.55), rgba(209,34,52,.25) 60%, rgba(40,4,10,.1));
+  opacity: .5;
+}
+#dz-fx i:nth-child(2n) { clip-path: polygon(0 20%, 90% 0, 60% 100%); }
+
+/* Плавание осколков: только на компьютере и только если анимации не отключены */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #dz-fx i { animation: dz-drift var(--d) ease-in-out var(--dl) infinite alternate; }
+  @keyframes dz-drift {
+    from { transform: rotate(var(--r)) translateY(0); }
+    to   { transform: rotate(calc(var(--r) + 25deg)) translateY(-24px); }
+  }
+}
+
+/* ── Знак на заднем плане: огромный, со свечением ── */
+.dz-sym {
+  position: absolute; left: 50%; top: 42%; width: min(130vmin, 1300px); aspect-ratio: 1;
+  translate: -50% -50%; pointer-events: none;
+}
+.dz-sym svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: .9;
+  filter: drop-shadow(0 0 18px rgba(209,34,52,.85)) drop-shadow(0 0 46px rgba(212,167,58,.4));
+}
+.dz-glow {
+  position: absolute; inset: 6%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(209,34,52,.55) 0%, rgba(120,10,22,.28) 38%, transparent 68%);
+  animation: dz-pulse 5s ease-in-out infinite alternate;
+}
+@keyframes dz-pulse {
+  from { opacity: .45; transform: scale(.94); }
+  to   { opacity: 1;   transform: scale(1.06); }
+}
+
+/* Только на компьютере: медленное вращение и редкие глитч-подёргивания золотого и красного слоёв */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dz-sym { animation: dz-spin 140s linear infinite; }
+  @keyframes dz-spin { to { transform: rotate(360deg); } }
+  .dz-sym .g1 { animation: dz-gl1 7s steps(1, end) infinite; }
+  .dz-sym .g2 { animation: dz-gl2 7s steps(1, end) infinite; }
+  @keyframes dz-gl1 {
+    0%, 90%, 100% { transform: translate(2.2px, -1.6px); }
+    92%           { transform: translate(-6px, 2px); }
+    95%           { transform: translate(8px, -3px); }
+  }
+  @keyframes dz-gl2 {
+    0%, 90%, 100% { transform: translate(-2.2px, 1.6px); }
+    92%           { transform: translate(7px, -2px); }
+    95%           { transform: translate(-8px, 3px); }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .dz-glow { animation: none; } }
+
+/* ── Галерея без своего фона: сквозь неё и вокруг неё виден знак на заднем плане ── */
+body.v-distorted-page #gallery { background: transparent; }
+body.v-distorted-page .god-title { color: #d4a73a; }
+
+/* ── Список анкет: красные кулисы по бокам и золотая кайма сверху ── */
+body .god.v-distorted, body .god-card.v-distorted {
+  position: relative; isolation: isolate; overflow: hidden;
+  background:
+    linear-gradient(90deg, transparent 8%, #0a0305 17%, #0a0305 83%, transparent 92%),
+    repeating-linear-gradient(90deg, #3d060d 0, #8c1526 8px, #3d060d 16px);
+  box-shadow: inset 0 4px 0 #b8902f, inset 0 0 0 1px #6b1420, 0 0 16px rgba(209,34,52,.3);
+}

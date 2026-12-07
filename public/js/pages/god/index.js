@@ -8,7 +8,7 @@ import { loadFonts } from "../../lib/fonts.js";
 import { cleanHtml } from "../../lib/sanitize.js";
 import { $, el, sleep } from "../../lib/dom.js";
 import {
-  hasVersion, versionsOf, versionsFor, versionOf, canEditVersion, parseVer,
+  hasVersion, versionsOf, versionsFor, versionOf, canEditVersion, parseVer, forcedOf,
   createVersionSwitch, applyPageTheme, mountVersionFx, flash, runAnketaEffects, swapView
 } from "../../versions/engine.js";
 import { state, vq } from "./state.js";
@@ -34,17 +34,20 @@ const c = state.c;
 if (!c) {
   $("notFound").classList.remove("hidden");
 } else {
-  $("page").classList.remove("hidden");
-  document.title = c.name + " — Lumenia";
-  $("name").textContent = c.name;
-  $("title").textContent = c.title || "";
-  $("quote").textContent = c.quote ? "«" + c.quote + "»" : "";
+    $("page").classList.remove("hidden");
   showOwners(c.ownerUids || []);
 
-  // Какую версию открывать: god.html?id=…&v=<id версии>. Если такой версии у бога нет — обычную.
+  // Какую версию открывать. Если у персонажа версия включена навсегда (forced) — она, у всех.
+  // Иначе: god.html?id=…&v=<id версии>, а если такой версии нет — обычная.
   const want = parseVer(new URLSearchParams(location.search).get("v"));
-  const startView = hasVersion(c, want) ? want : "";
-  mountVersionFx(c);                 // фоновые украшения версий (трещины, пламя)
+  const forced = forcedOf(c, id);
+  const startView = forced || (hasVersion(c, want) ? want : "");
+  const v0 = versionOf(c, startView);                       // сразу ставим имя нужной версии, чтобы обычное не мелькнуло
+  document.title = v0.name + " — Lumenia";
+  $("name").textContent = v0.name;
+  $("title").textContent = v0.title || "";
+  $("quote").textContent = v0.quote ? "«" + v0.quote + "»" : "";
+  mountVersionFx(c);                 // фоновые украшения версий (трещины, пламя, осколки)
   applyPageTheme($("page"), startView);   // красим сразу, чтобы не мигало обычным видом
 
   const me = await userReady;
@@ -102,7 +105,7 @@ if (!c) {
   } else {
     let busy = false;
     const sw = createVersionSwitch({
-      c, current: startView,
+      c, current: startView, forced,
       onChange: async (k) => {
         if (busy) return;
         busy = true;

@@ -5,7 +5,7 @@ import { db } from "../core/firebase.js";
 import { collection, query, where, getDocs } from "../core/sdk/firestore.js";
 import { $, el, sleep } from "../lib/dom.js";
 import {
-  hasVersion, versionsOf, dataOf, versionOf, createVersionSwitch, setThemeClass, decorRow, swapView
+  hasVersion, versionsOf, dataOf, versionOf, createVersionSwitch, setThemeClass, decorRow, swapView, forcedOf
 } from "../versions/engine.js";
 
 const list = $("list");
@@ -17,6 +17,8 @@ const wide = window.matchMedia("(min-width: 800px)");
 // Какая версия сейчас показана у каждого бога. Помним, чтобы не терять при перерисовке.
 const shownVersion = {};   // id бога -> "" | id версии
 const startKey = (g) => {
+  const f = forcedOf(g, g.id);
+  if (f) return f;                           // у этого персонажа версия включена навсегда
   const k = shownVersion[g.id] || "";
   return k && hasVersion(g, k) ? k : "";   // если версии уже нет — обычная
 };
@@ -90,7 +92,7 @@ function makeRow(g) {
   row.append(link, pinButton(g));
 
   const sw = createVersionSwitch({
-    c: g, current: on0,
+    c: g, current: on0, forced: forcedOf(g, g.id),
     onChange: async (k) => {
       const prev = shownVersion[g.id] || "";
       shownVersion[g.id] = k;
@@ -135,7 +137,7 @@ function makeCard(g) {
   paint(on0);
 
   const sw = createVersionSwitch({
-    c: g, current: on0,
+    c: g, current: on0, forced: forcedOf(g, g.id),
     onChange: async (k) => {
       const prev = shownVersion[g.id] || "";
       shownVersion[g.id] = k;
@@ -159,7 +161,7 @@ function render(filter = "") {
     .filter((g) => {
       if (!q) return true;
       // ищем и по обычным имени/титулу, и по именам/титулам всех версий
-      const texts = [g.name, g.title];
+      const texts = forcedOf(g, g.id) ? [] : [g.name, g.title];   // у forced-персонажа обычное имя в поиске не светим
       for (const id of versionsOf(g)) { const d = dataOf(g, id); texts.push(d.name, d.title); }
       return texts.some((t) => (t || "").toLowerCase().includes(q));
     })

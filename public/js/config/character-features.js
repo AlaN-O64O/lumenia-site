@@ -12,6 +12,8 @@ import { SUN_BUTTON_HTML } from "../versions/fusion/sun.js";
 import { SHATTER_BUTTON_HTML } from "../versions/shatter/button.js";
 import { mountFire } from "../versions/fusion/fire.js";
 import { mountShatter } from "../versions/shatter/fx.js";
+import { DISTORTED_BUTTON_HTML } from "../versions/distorted/button.js";
+import { mountDistorted } from "../versions/distorted/fx.js";
 import { dyslexia } from "../effects/chaos.js";
 
 // ───────────────────────────────────────────────────────────────────────────────────────────
@@ -73,6 +75,22 @@ export const VERSIONS = [
       text: "#e6e7ec", muted: "#9a9cab", line: "#4a4d5c"
     },
     texts: { hintOn: "Собрать воедино", hintOff: "Показать Дробление" },
+  },
+
+  // ── Искажённая форма Пьера: включена у всех по умолчанию (forced), кнопка заперта, правят только админы Premium ──
+  {
+    id: "distorted",
+    label: "Искажённая форма",
+    appliesTo: ["mJcwqvflSwUYZ5xnytvE"],
+    forced: true,                               // версия открывается сама, вернуться к обычной нельзя
+    editors: { premium: true },                 // создают и правят только админы Premium
+    button: { className: "dz-btn", html: DISTORTED_BUTTON_HTML, color: "#d12234" },
+    mount: mountDistorted,
+    palette: {
+      accent: "#d12234", bg: "#0a0305", glow: "#2e060d", panel: "#170608",
+      text: "#f3e6d8", muted: "#c49a8f", line: "#6b1420"
+    },
+    texts: { hintOn: "Назад пути нет…", hintOff: "Назад пути нет…", hintLocked: "Назад пути нет…" },
   },
 ];
 

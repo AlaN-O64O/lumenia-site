@@ -109,6 +109,12 @@ export function appliesTo(v, charId) {
 }
 export const versionsFor = (charId) => versionList.filter((v) => appliesTo(v, charId));   // какие версии вообще можно завести у персонажа
 
+// Версия, которая у этого персонажа включена всегда (forced: true в реестре), либо "" если такой нет или она ещё не заполнена
+export function forcedOf(c, charId) {
+  for (const v of versionList) if (v.forced && appliesTo(v, charId) && hasVersion(c, v.id)) return v.id;
+  return "";
+}
+
 // Правит версию админ Premium, а также те, кто записан в поле editors.uidsField у этого бога (если оно указано в реестре)
 export function canEditVersion(v, me, c) {
   if (me.isPremium) return true;
@@ -152,22 +158,26 @@ export function flash(kind = "") {
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 
 // Одна кнопка-переключатель версии. Кликают все посетители: это просто выбор версии, в базу ничего не пишется.
-export function createVersionButton(v, { on = false, onChange } = {}) {
+export function createVersionButton(v, { on = false, locked = false, onChange } = {}) {
   const b = v.button;
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "ver-btn" + (b.className ? " " + b.className : "") + (b.emoji && !b.html ? " ver-btn-emoji" : "") + (on ? " on" : "");
+  el.className = "ver-btn" + (b.className ? " " + b.className : "") + (b.emoji && !b.html ? " ver-btn-emoji" : "") + (on ? " on" : "") + (locked ? " locked" : "");
   el.style.setProperty("--vb", b.color);
   el.innerHTML = b.html || `<span class="halo"></span><span class="ver-face">${escapeHtml(b.emoji || "✦")}</span>`;
   const paint = (state) => {
     el.classList.toggle("on", state);
     el.setAttribute("aria-pressed", String(state));
-    el.title = state ? v.texts.hintOn : v.texts.hintOff;
+    el.title = locked ? (v.texts.hintLocked || v.texts.hintOn) : state ? v.texts.hintOn : v.texts.hintOff;
   };
   paint(on);
   el.paint = paint;
   el.onclick = (e) => {
     e.preventDefault(); e.stopPropagation();
+    if (locked) {   // кнопка заперта: только трясётся, ничего не меняется
+      el.classList.remove("deny"); void el.offsetWidth; el.classList.add("deny");
+      return;
+    }
     const next = !el.classList.contains("on");
     paint(next);
     if (onChange) onChange(next);
@@ -178,12 +188,19 @@ export function createVersionButton(v, { on = false, onChange } = {}) {
 // Переключатель версий бога: по кнопке на каждую существующую версию.
 // Включена может быть только одна: нажали вторую — первая гаснет; нажали включённую — вернулась обычная.
 // onChange(kind): "" (обычная) или id версии. Если у бога нет ни одной версии — вернёт null.
-export function createVersionSwitch({ c, current = "", onChange }) {
+export function createVersionSwitch({ c, current = "", forced = "", onChange }) {
   const kinds = versionsOf(c);
   if (!kinds.length) return null;
 
   const box = document.createElement("span");
   box.className = "ver-switch";
+
+  // Версия включена навсегда: одна «запертая» кнопка, вернуться нельзя
+  if (forced && byId.has(forced)) {
+    box.append(createVersionButton(byId.get(forced), { on: true, locked: true }));
+    return box;
+  }
+
   const btns = {};
   for (const k of kinds) {
     btns[k] = createVersionButton(byId.get(k), {

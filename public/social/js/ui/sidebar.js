@@ -20,7 +20,15 @@ export function createSidebar(host, { getMine, getAll, getCurrentId, onPickMine,
     if (c.title) who.append(el("span", "t", c.title));
     b.append(avatarEl(c), who);
     b.onclick = () => (isMine ? onPickMine(c.id) : onPickOther(c.id));
-    return b;
+    if (!isMine || c.id === getCurrentId()) return b;
+    // свой другой персонаж: клик по имени переключает, кнопка 👤 открывает его профиль
+    const wrap = el("div", "soc-char-wrap");
+    const view = el("button", "soc-btn", "👤");
+    view.type = "button";
+    view.title = "Открыть профиль";
+    view.onclick = () => onPickOther(c.id);
+    wrap.append(b, view);
+    return wrap;
   }
 
   function section(title, items, isMine) {

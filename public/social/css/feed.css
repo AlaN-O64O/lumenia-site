@@ -117,3 +117,13 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-editor-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
 .soc-modal-body .soc-status:empty { display: none; }
 .soc-modal-body .soc-status { text-align: center; margin-bottom: 6px; }
+
+/* Этап 5: чаты */
+.soc-chat-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.soc-chat-row:hover { background: var(--panel-hover); }
+.soc-chat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.soc-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.soc-msgs { display: flex; flex-direction: column; gap: 6px; height: 55vh; overflow-y: auto; margin: 8px 0; }
+.soc-msg { align-self: flex-start; max-width: 80%; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--card-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.soc-msg.mine { align-self: flex-end; background: var(--panel-hover); }
+.soc-msg-system { align-self: center; font-size: 12px; text-align: center; }

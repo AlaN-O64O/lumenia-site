@@ -23,6 +23,8 @@ const listOf = async (name, field, id, out) =>
 export const followingIds = (id) => listOf("soc_follows", "followerChar", id, "followeeChar");
 export const blockedIds = async (id) => new Set(await listOf("soc_blocks", "blockerChar", id, "blockedChar"));
 
+export const followerIds = (id) => listOf("soc_follows", "followeeChar", id, "followerChar");
+
 // Числа «подписчиков» и «подписок»
 export async function followCounts(id) {
   const count = async (field) =>

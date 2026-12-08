@@ -19,6 +19,8 @@ public/social/
 ├─ profiles.js          профили (soc_profiles): своя аватарка и описание, числа для шапки профиля
 ├─ comments.js          комментарии (soc_comments): страница, написать, удалить (с ответами)
    ├─ relations.js         подписки (soc_follows) и чёрный список (soc_blocks)
+   ├─ chats.js             личные сообщения (soc_chats, messages, soc_reads)
+   ├─ ui/group-modal.js    создание и настройки группы
    ├─ ui/avatar.js         аватарка или буква
    ├─ ui/sidebar.js        левое меню с поиском
    ├─ ui/post-card.js      карточка поста + кнопки 👍 👎 💬 🔁
@@ -29,7 +31,7 @@ public/social/
    ├─ ui/profile-editor.js окно «Изменить аватарку и описание»
    ├─ ui/modal.js          простое всплывающее окно
    ├─ ui/time.js           «5 мин назад»
-   └─ views/               feed.js (этапы 1–3), profile.js (этап 3), chats.js (пока заглушка)
+   └─ views/               feed.js (этапы 1–3), profile.js (этап 3), chats.js (этап 5)
 social/
 ├─ firestore.social.rules  блок правил соцсети (вставляется между маркерами в firestore.rules)
 ├─ build-rules.mjs         склейка правил: node social/build-rules.mjs → social/_combined.rules

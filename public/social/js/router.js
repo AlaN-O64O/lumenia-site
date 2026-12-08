@@ -3,6 +3,7 @@ const views = {};
 const hooks = new Set();
 let host = null;
 let token = 0;
+let cleanup = null;                  // раздел может вернуть функцию «прибраться за собой»
 
 export function registerView(name, fn) { views[name] = fn; }
 export function onRoute(fn) { hooks.add(fn); }
@@ -26,9 +27,10 @@ export function navigate(view, params = {}, replace = false) {
 export function rerender() {
   const { view, params } = currentRoute();
   const my = ++token;
+  if (typeof cleanup === "function") cleanup();
   host.textContent = "";
   hooks.forEach((f) => f(view, params));
-  views[view](host, { params, isStale: () => my !== token });
+  cleanup = views[view](host, { params, isStale: () => my !== token });
 }
 
 export function startRouter(el) {

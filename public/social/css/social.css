@@ -77,3 +77,6 @@ body { margin: 0; }
   .soc-nav button { flex: 1; justify-content: center; border-radius: 0; }
   .soc-main { padding: 14px 12px calc(var(--soc-nav) + 20px); }
 }
+
+.soc-char-wrap { display: flex; align-items: center; gap: 4px; }
+.soc-char-wrap .soc-char { flex: 1; min-width: 0; }

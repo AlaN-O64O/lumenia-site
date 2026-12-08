@@ -9,6 +9,8 @@ import { createPostList } from "../ui/post-list.js";
 import { openProfileEditor } from "../ui/profile-editor.js";
 import { fetchProfilePosts } from "../posts.js";
 import { fetchStats } from "../profiles.js";
+import { navigate } from "../router.js";
+import { openModal } from "../ui/modal.js";
 import * as rel from "../relations.js";
 
 export function renderProfile(host, { params, isStale }) {
@@ -63,14 +65,46 @@ export function renderProfile(host, { params, isStale }) {
     .catch((e) => { console.warn("Подписки:", e); followers.textContent = following.textContent = "?"; });
   drawCounts();
 
-  // ---- Кнопки на чужом профиле (действует текущий персонаж) ----
-  if (!own && actor) {
+  // Клик по числу открывает список персонажей
+  const openList = async (title, load) => {
+    const { body, close } = openModal(title);
+    const note = el("p", "soc-muted", "Загружаю…");
+    body.append(note);
+    try {
+      const ids = await load(c.id);
+      note.textContent = ids.length ? "" : "Пока никого.";
+      ids.forEach((id) => {
+        const who = charById(id);
+        const row = el("button", "soc-chat-row");
+        row.type = "button";
+        row.disabled = !who;
+        row.append(avatarEl(who), el("span", "soc-chat-text", who ? who.name : "Персонаж удалён или в архиве"));
+        row.onclick = () => { close(); navigate("profile", { char: id }); };
+        body.append(row);
+      });
+    } catch (e) {
+      console.error(e);
+      note.textContent = "Не удалось загрузить: " + (e.code || e.message);
+    }
+  };
+  [[followers, "Подписчики", rel.followerIds], [following, "Подписки", rel.followingIds]].forEach(([num, title, load]) => {
+    const box = num.parentElement;
+    box.style.cursor = "pointer";
+    box.title = "Показать список";
+    box.onclick = () => openList(title, load);
+  });
+
+  // ---- Кнопки на любом профиле, кроме текущего персонажа (в том числе на своём втором) ----
+  if (actor && c.id !== actor.id) {
     const row = el("div", "soc-editor-row");
     const fBtn = el("button", "soc-btn primary", "…");
     const bBtn = el("button", "soc-btn", "…");
     fBtn.type = bBtn.type = "button";
     fBtn.disabled = bBtn.disabled = true;
-    row.append(fBtn, bBtn);
+    const wBtn = el("button", "soc-btn", "Написать");
+    wBtn.type = "button";
+    wBtn.onclick = () => navigate("chats", { with: c.id, me: actor.id });
+    row.append(fBtn, wBtn, bBtn);
     card.append(row);
     let followed = false;
     let blocked = false;

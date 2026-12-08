@@ -1,4 +1,5 @@
 // Подписки (soc_follows) и чёрный список (soc_blocks). Id документа: «кто_кого».
+import { notify } from "./notifs.js";
 import { db } from "../../js/core/firebase.js";
 import {
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, query, where, getCountFromServer, serverTimestamp
@@ -7,8 +8,10 @@ import {
 const followRef = (a, b) => doc(db, "soc_follows", a + "_" + b);
 const blockRef = (a, b) => doc(db, "soc_blocks", a + "_" + b);
 
-export const follow = (a, b, ownerUid) =>
-  setDoc(followRef(a, b), { followerChar: a, followeeChar: b, ownerUid, createdAt: serverTimestamp() });
+export const follow = async (a, b, ownerUid) => {
+  await setDoc(followRef(a, b), { followerChar: a, followeeChar: b, ownerUid, createdAt: serverTimestamp() });
+  notify("follow", a, b);
+};
 export const unfollow = (a, b) => deleteDoc(followRef(a, b));
 export const block = (a, b, ownerUid) =>
   setDoc(blockRef(a, b), { blockerChar: a, blockedChar: b, ownerUid, createdAt: serverTimestamp() });

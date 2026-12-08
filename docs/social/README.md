@@ -21,6 +21,7 @@ public/social/
    ├─ relations.js         подписки (soc_follows) и чёрный список (soc_blocks)
    ├─ chats.js             личные сообщения (soc_chats, messages, soc_reads)
    ├─ ui/group-modal.js    создание и настройки группы
+   ├─ notifs.js            уведомления (soc_notifs), экран в views/notifs.js
    ├─ ui/avatar.js         аватарка или буква
    ├─ ui/sidebar.js        левое меню с поиском
    ├─ ui/post-card.js      карточка поста + кнопки 👍 👎 💬 🔁

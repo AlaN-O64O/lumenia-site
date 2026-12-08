@@ -127,3 +127,4 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-msg { align-self: flex-start; max-width: 80%; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--card-line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .soc-msg.mine { align-self: flex-end; background: var(--panel-hover); }
 .soc-msg-system { align-self: center; font-size: 12px; text-align: center; }
+.soc-badge { font-size: 11px; margin-left: 2px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); }

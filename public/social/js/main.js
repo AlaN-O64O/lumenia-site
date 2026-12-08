@@ -10,6 +10,8 @@ import { avatarEl } from "./ui/avatar.js";
 import { renderFeed } from "./views/feed.js";
 import { renderChats } from "./views/chats.js";
 import { renderProfile } from "./views/profile.js";
+import { renderNotifs, renderPost } from "./views/notifs.js";
+import { watchUnread } from "./notifs.js";
 
 const gateEl = $("soc-gate");
 const appEl = $("soc-app");
@@ -31,6 +33,18 @@ function buildApp() {
   registerView("feed", renderFeed);
   registerView("chats", renderChats);
   registerView("profile", renderProfile);
+  registerView("notifs", renderNotifs);
+  registerView("post", renderPost);
+
+  // Колокольчик в шапке со счётчиком непрочитанного
+  const bell = el("button", "soc-iconbtn", "🔔");
+  bell.type = "button";
+  bell.title = "Уведомления";
+  const badge = el("span", "soc-badge hidden");
+  bell.append(badge);
+  bell.onclick = () => navigate("notifs");
+  $("soc-theme").before(bell);
+  watchUnread((n) => { badge.textContent = n > 99 ? "99+" : String(n); badge.classList.toggle("hidden", !n); });
 
   const side = $("soc-side");
   const back = $("soc-back");

@@ -294,3 +294,24 @@ match /soc_chats/{chatId} {
       && request.resource.data.createdAt == request.time;
   }
 }
+
+// ---------- ЭТАП 7: уведомления ----------
+
+function socNotifOk() {
+  return request.resource.data.keys().hasOnly(['forChar', 'type', 'actorChar', 'actorUid', 'postId', 'text', 'read', 'createdAt'])
+    && request.resource.data.actorUid == request.auth.uid
+    && isOwner(request.resource.data.actorChar)
+    && request.resource.data.type in ['like', 'dislike', 'comment', 'reply', 'repost', 'follow', 'mention']
+    && request.resource.data.text is string && request.resource.data.text.size() <= 200
+    && request.resource.data.read == false
+    && request.resource.data.createdAt == request.time;
+}
+
+match /soc_notifs/{uid}/items/{nid} {
+  allow read, delete: if request.auth != null && request.auth.uid == uid;
+  allow create: if isMember() && socNotifOk();
+  // получатель отмечает прочитанным; автор может обновить своё же уведомление (повторное действие)
+  allow update: if (request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']))
+    || (isMember() && resource.data.actorUid == request.auth.uid && socNotifOk());
+}

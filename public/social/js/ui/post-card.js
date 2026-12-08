@@ -3,6 +3,7 @@
 import { el, fmt } from "../../../js/lib/dom.js";
 import { charById } from "../characters.js";
 import { navigate } from "../router.js";
+import { notify } from "../notifs.js";
 import { setReaction, deltas } from "../reactions.js";
 import { avatarEl } from "./avatar.js";
 import { timeAgo } from "./time.js";
@@ -179,6 +180,7 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
       post.likes = Math.max(0, (post.likes || 0) + d.likes);
       post.dislikes = Math.max(0, (post.dislikes || 0) + d.dislikes);
       mine = next;
+      if (next) notify(next, char.id, post.charId, post.id, post.text);
     } catch (e) {
       console.error(e);
       alert(e.code === "permission-denied"
@@ -201,6 +203,8 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
       onDone: (np) => {
         if (!post.isRepost) post.reposts = (post.reposts || 0) + 1;   // у репоста растёт счётчик оригинала, не его
         draw();
+        const orig = post.isRepost ? original : post;
+        if (orig) notify("repost", char.id, orig.charId, np.id, np.text);
         if (onReposted) onReposted(np, post.isRepost ? original : post);
       }
     });

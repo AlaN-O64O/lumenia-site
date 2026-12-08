@@ -18,7 +18,7 @@ import { initRelations } from "./relations.js";
 import { initTabs } from "./tabs.js";
 import { showOwners } from "./owners.js";
 import { initComments } from "./comments.js";
-import { hasHuman, humanOf } from "../../lib/human.js";
+import { hasHuman, humanOf, canEditHuman } from "../../lib/human.js";
 import { mountWorldScene, goWorld } from "../../lib/world-scene.js";
 
 loadFonts();
@@ -60,7 +60,7 @@ if (!c) {
   $("requestBtn").before(back);
 
   const me = await userReady;
-  if (me.isAdmin) {
+  if (canEditHuman(me, c)) {
     const a = el("a", "btn-link", "Редактировать людское обличие");
     a.href = "edit/human-edit.html?id=" + id;
     $("requestBtn").before(a);
@@ -106,7 +106,7 @@ if (!c) {
     hl.onclick = async (e) => { e.preventDefault(); await goWorld("human", hl.href); };
     $("requestBtn").before(hl);
   }
-  if (me.isAdmin) {
+  if (canEditHuman(me, c)) {
     const he = el("a", "btn-link", hasHuman(c) ? "Редактировать людское обличие" : "+ Людское обличие");
     he.href = "edit/human-edit.html?id=" + id;
     $("requestBtn").before(he);

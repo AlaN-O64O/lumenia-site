@@ -276,7 +276,7 @@ async function switchWorld(w) {
   world = w; saveWorld(w); paintSwitch();
   list.classList.remove("w-out-down", "w-out-up");
   list.innerHTML = "";
-  await sleep(still ? 0 : (down ? 550 : 350));              // новые карточки приходят, когда земля почти на месте
+  await sleep(still ? 0 : (down ? 700 : 450));              // новые карточки приходят, когда земля почти на месте
   render($("search").value, still ? "" : down ? "drop" : "rise");
   await bg;
   switching = false;

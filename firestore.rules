@@ -159,7 +159,16 @@ service cloud.firestore {
         || (isMember()
             && request.auth.uid in resource.data.get('shatterEditors', [])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['versions', 'updatedAt'])
-            && request.resource.data.get('versions', {}).diff(resource.data.get('versions', {})).affectedKeys().hasOnly(['shatter']));
+            && request.resource.data.get('versions', {}).diff(resource.data.get('versions', {})).affectedKeys().hasOnly(['shatter']))
+        // Людское обличие: владелец персонажа правит только поле human (без проверки заявкой)
+        || (isMember()
+            && request.auth.uid in resource.data.get('ownerUids', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['human', 'updatedAt'])
+            && (!('human' in request.resource.data)
+                || (request.resource.data.human is map
+                    && request.resource.data.human.keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts', 'anketa'])
+                    && request.resource.data.human.get('name', '').size() <= 100
+                    && request.resource.data.human.get('anketa', '').size() <= 150000)));
       allow delete: if isAdmin();
     }
 

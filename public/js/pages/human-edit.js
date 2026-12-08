@@ -7,7 +7,7 @@ import { loadFonts } from "../lib/fonts.js";
 import { buildFields, readFields } from "../lib/character-fields.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { HUMAN_TEMPLATE } from "../config/anketa-template.js";
-import { HUMAN_FIELDS, hasHuman } from "../lib/human.js";
+import { HUMAN_FIELDS, hasHuman, canEditHuman } from "../lib/human.js";
 
 const setStatus = (t) => { $("uploadStatus").textContent = t; };
 loadFonts();
@@ -22,10 +22,10 @@ if (id) {
   } catch (e) { /* нет доступа */ }
 }
 
-if (!me.isAdmin) {
-  $("denied").classList.remove("hidden");
-} else if (!data) {
+if (!data) {
   $("notFound").classList.remove("hidden");
+} else if (!canEditHuman(me, data)) {
+  $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
   const existing = hasHuman(data);

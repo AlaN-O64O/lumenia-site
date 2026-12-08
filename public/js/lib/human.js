@@ -18,3 +18,7 @@ export function humanOf(c) {
     avatar: h.avatar || "", arts: h.arts || "", anketa: h.anketa || ""
   };
 }
+
+// Правят админы и владельцы этого персонажа
+export const canEditHuman = (me, c) =>
+  !!me && (me.isAdmin || !!(me.user && c && (c.ownerUids || []).includes(me.user.uid)));

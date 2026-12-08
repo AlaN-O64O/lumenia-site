@@ -359,6 +359,334 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     // ===== SOCIAL RULES START =====
+// ===== Lumenia Social: правила соцсети (ФРАГМЕНТ) =====
+// Это не целый файл правил, а блок, который вставляется в firestore.rules
+// между двумя маркерами SOCIAL RULES START и SOCIAL RULES END (оба в виде комментариев).
+// Используются уже существующие функции: isMember(), isAdmin(), isOwner(charId), myNick().
+// Все коллекции соцсети начинаются с soc_, свои функции с socXxx.
+// Каждый этап ДОБАВЛЯЕТ сюда свои блоки (или помечено, какой блок заменить).
+
+// ---------- ЭТАП 1: посты ----------
+
+// Картинка номер i в списке: либо её нет, либо это ссылка на Cloudinary (как на основном сайте)
+function socImg(list, i) {
+  return list.size() <= i
+    || (list[i] is string && list[i].matches('https://res.cloudinary.com/.*'));
+}
+
+match /soc_posts/{postId} {
+  // Читают все участники (аккаунт с документом users/{uid})
+  allow read: if isMember();
+
+  // Пост пишется только от СВОЕГО персонажа, счётчики начинаются с нуля, время ставит сервер.
+  // Поля isRepost / repostOf уже предусмотрены для репостов (этап 3): репост = isRepost true + id оригинала.
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['charId', 'charName', 'ownerUid', 'text', 'images', 'isRepost', 'repostOf', 'likes', 'dislikes', 'comments', 'reposts', 'createdAt'])
+    && request.resource.data.keys().hasAll(['charId', 'charName', 'ownerUid', 'text', 'images', 'isRepost', 'repostOf', 'likes', 'dislikes', 'comments', 'reposts', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.charId is string
+    && isOwner(request.resource.data.charId)
+    && request.resource.data.charName is string && request.resource.data.charName.size() <= 100
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && request.resource.data.images is list && request.resource.data.images.size() <= 4
+    && socImg(request.resource.data.images, 0)
+    && socImg(request.resource.data.images, 1)
+    && socImg(request.resource.data.images, 2)
+    && socImg(request.resource.data.images, 3)
+    && request.resource.data.isRepost is bool
+    && request.resource.data.repostOf is string && request.resource.data.repostOf.size() <= 40
+    && request.resource.data.isRepost == (request.resource.data.repostOf != '')
+    && (request.resource.data.isRepost
+        || request.resource.data.text.size() >= 1
+        || request.resource.data.images.size() >= 1)
+    && request.resource.data.likes == 0
+    && request.resource.data.dislikes == 0
+    && request.resource.data.comments == 0
+    && request.resource.data.reposts == 0
+    && request.resource.data.createdAt == request.time;
+
+  // Удалить пост может автор (владелец) или админ. Менять посты пока нельзя (счётчики добавит этап 2).
+  allow delete: if request.auth != null
+    && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+}
+
+
+// ---------- ЭТАП 2: реакции и комментарии ----------
+
+// Счётчик поста (лайки, дизлайки, репосты): целое число, не меньше 0, за раз меняется не больше чем на 1
+function socStep(f) {
+  return request.resource.data[f] is int
+    && request.resource.data[f] >= 0
+    && request.resource.data[f] - resource.data[f] <= 1
+    && request.resource.data[f] - resource.data[f] >= -1;
+}
+
+// Счётчик комментариев: +1 за новый комментарий; вниз можно сразу на несколько
+// (при удалении комментария вместе с его ответами; 500 = предел одного пакета записей)
+function socStepComments() {
+  return request.resource.data.comments is int
+    && request.resource.data.comments >= 0
+    && request.resource.data.comments - resource.data.comments <= 1
+    && request.resource.data.comments - resource.data.comments >= -500;
+}
+
+// Второй блок для soc_posts (правила для одного пути складываются: достаточно, чтобы разрешало любое).
+// Здесь любой участник может менять ТОЛЬКО четыре счётчика; текст, автора и картинки так не изменить.
+match /soc_posts/{postId} {
+  allow update: if isMember()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes', 'comments', 'reposts'])
+    && socStep('likes')
+    && socStep('dislikes')
+    && socStepComments()
+    && socStep('reposts');
+}
+
+// Реакция: документ «postId_charId», поэтому один персонаж = один голос на пост
+match /soc_reactions/{rid} {
+  allow read: if isMember();
+
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['postId', 'charId', 'ownerUid', 'postCharId', 'type', 'createdAt'])
+    && request.resource.data.keys().hasAll(['postId', 'charId', 'ownerUid', 'postCharId', 'type', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.postId is string && request.resource.data.postId.matches('[^/]+')
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && rid == request.resource.data.postId + '_' + request.resource.data.charId
+    && isOwner(request.resource.data.charId)
+    // «чей пост» сверяем с самим постом (заодно проверяется, что пост существует)
+    && request.resource.data.postCharId == get(/databases/$(database)/documents/soc_posts/$(request.resource.data.postId)).data.charId
+    && request.resource.data.type in ['like', 'dislike']
+    && request.resource.data.createdAt == request.time;
+
+  // Менять можно только тип (лайк <-> дизлайк), и только свою реакцию
+  allow update: if request.auth != null
+    && resource.data.ownerUid == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type'])
+    && request.resource.data.type in ['like', 'dislike'];
+
+  allow delete: if request.auth != null
+    && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+}
+
+// Комментарий (parentId пустой) или ответ на комментарий верхнего уровня (как на основном сайте)
+match /soc_comments/{cid} {
+  allow read: if isMember();
+
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['postId', 'postCharId', 'charId', 'ownerUid', 'parentId', 'replyToCharId', 'text', 'createdAt'])
+    && request.resource.data.keys().hasAll(['postId', 'postCharId', 'charId', 'ownerUid', 'parentId', 'replyToCharId', 'text', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && isOwner(request.resource.data.charId)
+    && request.resource.data.postId is string && request.resource.data.postId.matches('[^/]+')
+    && request.resource.data.postCharId == get(/databases/$(database)/documents/soc_posts/$(request.resource.data.postId)).data.charId
+    && request.resource.data.text is string
+    && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+    && request.resource.data.parentId is string
+    // отвечать можно только на комментарий верхнего уровня ЭТОГО ЖЕ поста
+    && (request.resource.data.parentId == ''
+        || (request.resource.data.parentId.matches('[^/]+')
+            && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.parentId == ''
+            && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId))
+    && request.resource.data.replyToCharId is string && request.resource.data.replyToCharId.size() <= 100
+    // этап 4: нельзя комментировать, если автор поста заблокировал комментатора
+    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.postCharId + '_' + request.resource.data.charId))
+    && request.resource.data.createdAt == request.time;
+
+  // Удалить могут: автор, админ, владелец поста; ответ ещё и автор комментария, на который ответили
+  allow delete: if request.auth != null
+    && (resource.data.ownerUid == request.auth.uid
+        || isAdmin()
+        || get(/databases/$(database)/documents/soc_posts/$(resource.data.postId)).data.ownerUid == request.auth.uid
+        || (resource.data.parentId != ''
+            && get(/databases/$(database)/documents/soc_comments/$(resource.data.parentId)).data.ownerUid == request.auth.uid));
+}
+
+
+// ---------- ЭТАП 3: профиль персонажа (репосты идут через soc_posts и счётчики этапа 2) ----------
+
+// Документ называется так же, как персонаж (soc_profiles/{charId}). Аватарка здесь своя, только для соцсети.
+// Создавать и менять может владелец персонажа; читают все участники.
+match /soc_profiles/{charId} {
+  allow read: if isMember();
+  allow create, update: if isMember()
+    && isOwner(charId)
+    && request.resource.data.keys().hasOnly(['avatar', 'bio', 'ownerUid', 'updatedAt'])
+    && request.resource.data.keys().hasAll(['avatar', 'bio', 'ownerUid', 'updatedAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 500
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.bio is string && request.resource.data.bio.size() <= 500
+    && request.resource.data.updatedAt == request.time;
+}
+
+// ---------- ЭТАП 4: подписки и чёрный список ----------
+
+match /soc_follows/{fid} {
+  allow read: if isMember();
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['followerChar', 'followeeChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.keys().hasAll(['followerChar', 'followeeChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && fid == request.resource.data.followerChar + '_' + request.resource.data.followeeChar
+    && request.resource.data.followerChar != request.resource.data.followeeChar
+    && isOwner(request.resource.data.followerChar)
+    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.followeeChar + '_' + request.resource.data.followerChar))
+    && request.resource.data.createdAt == request.time;
+  allow delete: if isMember() && (isAdmin() || isOwner(resource.data.followerChar));
+}
+
+match /soc_blocks/{bid} {
+  allow read: if isMember();
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['blockerChar', 'blockedChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.keys().hasAll(['blockerChar', 'blockedChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && bid == request.resource.data.blockerChar + '_' + request.resource.data.blockedChar
+    && request.resource.data.blockerChar != request.resource.data.blockedChar
+    && isOwner(request.resource.data.blockerChar)
+    && request.resource.data.createdAt == request.time;
+  allow delete: if isMember() && (isAdmin() || isOwner(resource.data.blockerChar));
+}
+
+
+// ---------- ЭТАП 5: личные сообщения ----------
+
+function socChat(id) {
+  return get(/databases/$(database)/documents/soc_chats/$(id)).data;
+}
+function socOwners(charId) {
+  return get(/databases/$(database)/documents/characters/$(charId)).data.ownerUids;
+}
+
+match /soc_chats/{chatId} {
+  // resource == null: проверка «есть ли уже такой чат»
+  allow get: if isMember() && (resource == null || request.auth.uid in resource.data.memberUids);
+  allow list: if isMember() && request.auth.uid in resource.data.memberUids;
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['type', 'members', 'memberUids', 'lastMessage', 'lastAt', 'createdAt'])
+    && request.resource.data.type == 'dm'
+    && request.resource.data.members.size() == 2
+    && request.resource.data.members[0] < request.resource.data.members[1]
+    && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+    && (isOwner(request.resource.data.members[0]) || isOwner(request.resource.data.members[1]))
+    && request.resource.data.memberUids.toSet()
+       == socOwners(request.resource.data.members[0]).concat(socOwners(request.resource.data.members[1])).toSet()
+    && request.resource.data.lastMessage == {'text': '', 'charId': ''}
+    && request.resource.data.lastAt == request.time
+    && request.resource.data.createdAt == request.time;
+  allow update: if isMember() && request.auth.uid in resource.data.memberUids
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt'])
+    && request.resource.data.lastMessage.charId in resource.data.members
+    && isOwner(request.resource.data.lastMessage.charId)
+    && request.resource.data.lastMessage.text.size() <= 100
+    && request.resource.data.lastAt == request.time;
+
+  match /messages/{mid} {
+    allow read: if isMember() && request.auth.uid in socChat(chatId).memberUids;
+    allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'image', 'createdAt'])
+      && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.charId in socChat(chatId).members
+      && isOwner(request.resource.data.charId)
+      && request.resource.data.type == 'text'
+      // этап 6: чёрный список действует только в личке
+      && request.resource.data.text is string
+      && (request.resource.data.text.size() >= 1 || 'image' in request.resource.data) && request.resource.data.text.size() <= 2000
+      && (!('image' in request.resource.data) || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
+      // собеседник не добавил отправителя в чёрный список
+      && (socChat(chatId).type == 'group' || !exists(/databases/$(database)/documents/soc_blocks/$((socChat(chatId).members[0] == request.resource.data.charId
+          ? socChat(chatId).members[1] : socChat(chatId).members[0]) + '_' + request.resource.data.charId)))
+      && request.resource.data.createdAt == request.time;
+  }
+}
+
+match /soc_reads/{rid} {
+  allow read: if isMember();
+  allow create, update: if isMember()
+    && request.resource.data.keys().hasOnly(['chatId', 'charId', 'ownerUid', 'readAt'])
+    && rid == request.resource.data.chatId + '_' + request.resource.data.charId
+    && request.resource.data.ownerUid == request.auth.uid
+    && isOwner(request.resource.data.charId)
+    && request.resource.data.readAt == request.time;
+}
+
+// ---------- ЭТАП 6: группы (складывается с правилами этапа 5) ----------
+
+match /soc_chats/{chatId} {
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['type', 'name', 'avatar', 'members', 'memberUids', 'creatorChar', 'admins', 'adminUids', 'lastMessage', 'lastAt', 'createdAt'])
+    && request.resource.data.type == 'group'
+    && isOwner(request.resource.data.creatorChar)
+    && request.resource.data.creatorChar in request.resource.data.members
+    && request.resource.data.admins == [request.resource.data.creatorChar]
+    && request.auth.uid in request.resource.data.memberUids
+    && request.auth.uid in request.resource.data.adminUids
+    && request.resource.data.members.size() <= 50
+    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.createdAt == request.time;
+
+  // админ группы: название, аватарка, состав, админы
+  allow update: if isMember() && resource.data.type == 'group'
+    && request.auth.uid in resource.data.adminUids
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.members.size() <= 50;
+
+  // выход: убрать можно только себя (кто выходит, записано в lastMessage.charId)
+  allow update: if isMember() && resource.data.type == 'group'
+    && isOwner(request.resource.data.lastMessage.charId)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.resource.data.lastMessage.charId].toSet())
+    && resource.data.memberUids.hasAll(request.resource.data.memberUids)
+    && resource.data.admins.hasAll(request.resource.data.admins)
+    && resource.data.adminUids.hasAll(request.resource.data.adminUids);
+
+  match /messages/{mid} {
+    allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
+      && socChat(chatId).type == 'group'
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'createdAt'])
+      && request.resource.data.type == 'system'
+      && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.charId in socChat(chatId).members
+      && isOwner(request.resource.data.charId)
+      && request.resource.data.text.size() <= 2000
+      && request.resource.data.createdAt == request.time;
+  }
+}
+
+// ---------- ЭТАП 7: уведомления ----------
+
+function socNotifOk() {
+  return request.resource.data.keys().hasOnly(['forChar', 'type', 'actorChar', 'actorUid', 'postId', 'text', 'read', 'createdAt'])
+    && request.resource.data.actorUid == request.auth.uid
+    && isOwner(request.resource.data.actorChar)
+    && request.resource.data.type in ['like', 'dislike', 'comment', 'reply', 'repost', 'follow', 'mention']
+    && request.resource.data.text is string && request.resource.data.text.size() <= 200
+    && request.resource.data.read == false
+    && request.resource.data.createdAt == request.time;
+}
+
+match /soc_notifs/{uid}/items/{nid} {
+  allow read, delete: if request.auth != null && request.auth.uid == uid;
+  allow create: if isMember() && socNotifOk();
+  // получатель отмечает прочитанным; автор может обновить своё же уведомление (повторное действие)
+  allow update: if (request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']))
+    || (isMember() && resource.data.actorUid == request.auth.uid && socNotifOk());
+}
+
+// ---------- ЭТАП 8: редактирование поста автором ----------
+
+match /soc_posts/{postId} {
+  allow update: if isMember() && resource.data.ownerUid == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && (resource.data.isRepost || request.resource.data.text.size() >= 1 || resource.data.images.size() >= 1)
+    && request.resource.data.editedAt == request.time;
+}
     // ===== SOCIAL RULES END =====
   }
 }

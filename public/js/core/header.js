@@ -2,6 +2,7 @@ import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, onAuthStateChanged } from "./sdk/auth.js";
 import { doc, getDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot } from "./sdk/firestore.js";
 import { addRoleBadge } from "../lib/dom.js";
+import "./social-link.js";
 
 const $ = (id) => document.getElementById(id);
 

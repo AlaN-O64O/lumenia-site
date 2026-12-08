@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumenia · Соцсеть</title>
+  <!-- Тема день/ночь берётся с основного сайта (ставится до отрисовки, чтобы не мигало) -->
+  <script src="../js/core/theme.js"></script>
+  <link rel="stylesheet" href="../css/base/variables.css">
+  <link rel="stylesheet" href="../css/themes/day-night.css">
+  <link rel="stylesheet" href="css/social.css">
+</head>
+<body>
+  <!-- Экран «загрузка / нужно войти / нет доступа» -->
+  <div id="soc-gate" class="soc-gate">Загрузка…</div>
+
+  <div id="soc-app" class="soc-app hidden">
+    <header class="soc-top">
+      <button id="soc-burger" class="soc-burger" type="button" aria-label="Список персонажей">☰</button>
+      <a class="soc-logo" href="../index.html">Lumenia<small>Соцсеть</small></a>
+      <span class="soc-spacer"></span>
+
+      <!-- Три раздела. На компьютере в шапке, на телефоне прижаты к низу экрана -->
+      <nav id="soc-nav" class="soc-nav">
+        <button type="button" data-view="feed">Лента</button>
+        <button type="button" data-view="chats">Чаты</button>
+        <button type="button" data-view="profile"><span id="soc-nav-ava"></span>Профиль</button>
+      </nav>
+
+      <button id="soc-theme" class="soc-iconbtn" type="button" title="День / ночь" aria-label="Переключить тему">◐</button>
+    </header>
+
+    <aside id="soc-side" class="soc-side" aria-label="Персонажи"></aside>
+    <div id="soc-back" class="soc-back"></div>
+
+    <main class="soc-main"><div id="soc-view" class="soc-view"></div></main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

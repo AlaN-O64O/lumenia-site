@@ -358,5 +358,7 @@ service cloud.firestore {
         && request.resource.data.html.size() <= 100000;
       allow delete: if isAdmin();
     }
+    // ===== SOCIAL RULES START =====
+    // ===== SOCIAL RULES END =====
   }
 }

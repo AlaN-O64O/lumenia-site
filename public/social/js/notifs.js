@@ -3,7 +3,7 @@ import { db } from "../../js/core/firebase.js";
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, where, orderBy, limit, serverTimestamp
 } from "../../js/core/sdk/firestore.js";
-import { charById } from "./characters.js";
+import { charById, allCharacters } from "./characters.js";
 import { ctx } from "./state.js";
 
 const items = (uid) => collection(db, "soc_notifs", uid, "items");
@@ -30,4 +30,12 @@ export function markAll(list) {
   const batch = writeBatch(db);
   list.filter((n) => !n.read).forEach((n) => batch.update(doc(items(ctx.me.uid), n.id), { read: true }));
   return batch.commit().catch(fail);
+}
+
+// «@Имя» в тексте: уведомляем упомянутых (после имени не должно быть буквы или цифры)
+export function notifyMentions(text, actorChar, postId) {
+  allCharacters().forEach((c) => {
+    const name = c.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp("@" + name + "(?![\\p{L}\\p{N}])", "iu").test(text)) notify("mention", actorChar, c.id, postId, text);
+  });
 }

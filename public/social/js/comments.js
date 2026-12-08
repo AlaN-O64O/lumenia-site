@@ -1,7 +1,7 @@
 // Комментарии к постам (коллекция soc_comments). Весь обмен с базой для комментариев только здесь.
 // Ответы только на один уровень: parentId = id комментария верхнего уровня (у самого верхнего "").
 // Счётчик comments в посте меняется в том же пакете, что и сам комментарий.
-import { notify } from "./notifs.js";
+import { notify, notifyMentions } from "./notifs.js";
 import { db } from "../../js/core/firebase.js";
 import {
   collection, doc, getDocs, writeBatch,
@@ -44,6 +44,7 @@ export async function addComment({ post, char, ownerUid, text, parentId = "", re
   await batch.commit();
   if (parentId) notify("reply", char.id, replyToCharId, post.id, text);
   if (!parentId || replyToCharId !== post.charId) notify("comment", char.id, post.charId, post.id, text);
+  notifyMentions(text, char.id, post.id);
   return { id: ref.id, ...data, createdAt: null };
 }
 

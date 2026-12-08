@@ -128,3 +128,4 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-msg.mine { align-self: flex-end; background: var(--panel-hover); }
 .soc-msg-system { align-self: center; font-size: 12px; text-align: center; }
 .soc-badge { font-size: 11px; margin-left: 2px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); }
+.soc-msg img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; }

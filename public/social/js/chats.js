@@ -42,10 +42,10 @@ export const watchMessages = (id, fn) =>
 export const olderMessages = async (id, oldest) =>
   (await getDocs(query(msgs(id), orderBy("createdAt", "desc"), startAfter(oldest), limit(50)))).docs;
 
-export function sendMessage(id, charId, ownerUid, text) {
+export function sendMessage(id, charId, ownerUid, text, image = "") {
   const batch = writeBatch(db);
-  batch.set(doc(msgs(id)), { charId, ownerUid, type: "text", text, createdAt: serverTimestamp() });
-  batch.update(doc(db, "soc_chats", id), { lastMessage: { text: text.slice(0, 100), charId }, lastAt: serverTimestamp() });
+  batch.set(doc(msgs(id)), { charId, ownerUid, type: "text", text, ...(image && { image }), createdAt: serverTimestamp() });
+  batch.update(doc(db, "soc_chats", id), { lastMessage: { text: text.slice(0, 100) || "📷 Фото", charId }, lastAt: serverTimestamp() });
   return batch.commit();
 }
 

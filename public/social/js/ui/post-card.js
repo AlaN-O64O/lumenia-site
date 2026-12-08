@@ -3,6 +3,8 @@
 import { el, fmt } from "../../../js/lib/dom.js";
 import { charById } from "../characters.js";
 import { navigate } from "../router.js";
+import { editPost, MAX_TEXT } from "../posts.js";
+import { openModal } from "./modal.js";
 import { notify } from "../notifs.js";
 import { setReaction, deltas } from "../reactions.js";
 import { avatarEl } from "./avatar.js";
@@ -94,7 +96,43 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
   const time = el("span", "soc-muted soc-post-time", timeAgo(post.createdAt));
   time.title = fmt(post.createdAt);
   names.append(time);
+  const edited = el("span", "soc-muted soc-post-time" + (post.editedAt ? "" : " hidden"), "изменён");
+  names.append(edited);
   head.append(names);
+
+  if (post.ownerUid === me.uid) {
+    const pen = el("button", "soc-post-del", "✎");
+    pen.type = "button";
+    pen.title = "Изменить текст";
+    pen.onclick = () => {
+      const { body, close } = openModal("Изменить пост");
+      const ta = document.createElement("textarea");
+      ta.className = "soc-repost-ta";
+      ta.rows = 5;
+      ta.maxLength = MAX_TEXT;
+      ta.value = post.text || "";
+      const err = el("div", "soc-cm-err");
+      const save = el("button", "soc-btn primary", "Сохранить");
+      save.type = "button";
+      save.onclick = async () => {
+        const text = ta.value.trim();
+        try {
+          await editPost(post.id, text);
+          post.text = text;
+          let p = card.querySelector(":scope > .soc-post-text");
+          if (!p) { p = el("p", "soc-post-text"); head.after(p); }
+          p.textContent = text;
+          edited.classList.remove("hidden");
+          close();
+        } catch (e) {
+          console.error(e);
+          err.textContent = !text ? "Пост без картинок не может быть пустым." : "Не сохранилось: " + (e.code || e.message);
+        }
+      };
+      body.append(ta, err, save);
+    };
+    head.append(pen);
+  }
 
   if (me.isAdmin || post.ownerUid === me.uid) {
     const del = el("button", "soc-post-del", "✕");

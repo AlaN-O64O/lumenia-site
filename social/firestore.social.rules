@@ -224,14 +224,15 @@ match /soc_chats/{chatId} {
   match /messages/{mid} {
     allow read: if isMember() && request.auth.uid in socChat(chatId).memberUids;
     allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
-      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'createdAt'])
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'image', 'createdAt'])
       && request.resource.data.ownerUid == request.auth.uid
       && request.resource.data.charId in socChat(chatId).members
       && isOwner(request.resource.data.charId)
       && request.resource.data.type == 'text'
       // этап 6: чёрный список действует только в личке
       && request.resource.data.text is string
-      && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000
+      && (request.resource.data.text.size() >= 1 || 'image' in request.resource.data) && request.resource.data.text.size() <= 2000
+      && (!('image' in request.resource.data) || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
       // собеседник не добавил отправителя в чёрный список
       && (socChat(chatId).type == 'group' || !exists(/databases/$(database)/documents/soc_blocks/$((socChat(chatId).members[0] == request.resource.data.charId
           ? socChat(chatId).members[1] : socChat(chatId).members[0]) + '_' + request.resource.data.charId)))
@@ -314,4 +315,14 @@ match /soc_notifs/{uid}/items/{nid} {
   allow update: if (request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']))
     || (isMember() && resource.data.actorUid == request.auth.uid && socNotifOk());
+}
+
+// ---------- ЭТАП 8: редактирование поста автором ----------
+
+match /soc_posts/{postId} {
+  allow update: if isMember() && resource.data.ownerUid == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && (resource.data.isRepost || request.resource.data.text.size() >= 1 || resource.data.images.size() >= 1)
+    && request.resource.data.editedAt == request.time;
 }

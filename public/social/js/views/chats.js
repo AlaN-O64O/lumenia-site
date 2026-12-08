@@ -1,5 +1,6 @@
 // Раздел «Чаты»: список (?view=chats) и открытый чат (?view=chats&with=ID&me=ID).
 import { el } from "../../../js/lib/dom.js";
+import { pickFiles, uploadImage } from "../../../js/lib/cloudinary.js";
 import { charById, allCharacters } from "../characters.js";
 import { ctx, currentChar } from "../state.js";
 import { navigate } from "../router.js";
@@ -82,7 +83,22 @@ function renderChat(host, char, otherId, isStale, groupId) {
   const send = button("soc-btn primary", "Отправить", null);
   send.disabled = true;
   const err = el("div", "soc-cm-err");
-  host.append(top, older, box, ta, err, send);
+  const photo = button("soc-btn", "📷 Фото", async () => {
+    const files = await pickFiles(false);
+    if (!files.length || send.disabled) return;
+    photo.disabled = true;
+    err.textContent = "Загружаю…";
+    try {
+      const url = await uploadImage(files[0], "art");
+      await api.sendMessage(chatId, char.id, ctx.me.uid, "", url);
+      err.textContent = "";
+    } catch (e) {
+      console.error(e);
+      err.textContent = "Не отправлено: " + (e.code || e.message);
+    }
+    photo.disabled = false;
+  });
+  host.append(top, older, box, ta, err, send, photo);
 
   const all = new Map();             // id → документ: ничего не теряем, когда окно последних 50 сдвигается
   const time = (d) => d.data({ serverTimestamps: "estimate" }).createdAt.toMillis();
@@ -94,6 +110,18 @@ function renderChat(host, char, otherId, isStale, groupId) {
       if (m.type === "system") { box.append(el("div", "soc-msg-system soc-muted", m.text)); return; }
       const item = el("div", "soc-msg" + (m.charId === char.id ? " mine" : ""));
       if (groupId && m.charId !== char.id) item.append(el("b", "", (charById(m.charId) || gone).name));
+      if (m.image?.startsWith("https://")) {
+        const link = el("a");
+        link.href = m.image;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        const img = document.createElement("img");
+        img.src = m.image;
+        img.alt = "";
+        img.onload = () => { if (toBottom) box.scrollTop = box.scrollHeight; };
+        link.append(img);
+        item.append(link);
+      }
       item.append(el("div", "", m.text), el("small", "soc-muted", timeAgo(m.createdAt)));
       box.append(item);
     });

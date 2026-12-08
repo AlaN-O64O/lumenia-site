@@ -11,7 +11,7 @@ import * as api from "../notifs.js";
 
 const TEXT = {
   like: "лайкнул(а) пост", dislike: "дизлайкнул(а) пост", comment: "прокомментировал(а) пост",
-  reply: "ответил(а) на комментарий", repost: "сделал(а) репост", follow: "подписался(ась)"
+  reply: "ответил(а) на комментарий", repost: "сделал(а) репост", follow: "подписался(ась)", mention: "упомянул(а) вас"
 };
 const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
 

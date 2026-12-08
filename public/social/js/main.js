@@ -44,7 +44,9 @@ function buildApp() {
   bell.append(badge);
   bell.onclick = () => navigate("notifs");
   $("soc-theme").before(bell);
-  watchUnread((n) => { badge.textContent = n > 99 ? "99+" : String(n); badge.classList.toggle("hidden", !n); });
+  const baseTitle = document.title;
+  watchUnread((n) => {
+    document.title = (n ? "(" + n + ") " : "") + baseTitle; badge.textContent = n > 99 ? "99+" : String(n); badge.classList.toggle("hidden", !n); });
 
   const side = $("soc-side");
   const back = $("soc-back");

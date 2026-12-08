@@ -1,9 +1,12 @@
 // Посты: чтение и запись в Firestore (коллекция soc_posts). Весь обмен с базой для постов только здесь.
 import { db } from "../../js/core/firebase.js";
 import {
-  collection, doc, addDoc, getDoc, getDocs, deleteDoc, writeBatch,
+  collection, doc, addDoc, getDoc, getDocs, deleteDoc, writeBatch, updateDoc,
   query, where, orderBy, limit, startAfter, increment, documentId, serverTimestamp
 } from "../../js/core/sdk/firestore.js";
+import { notifyMentions } from "./notifs.js";
+
+export const editPost = (id, text) => updateDoc(doc(db, "soc_posts", id), { text, editedAt: serverTimestamp() });
 
 export const PAGE = 20;          // сколько постов за один раз (бережём чтения Firestore)
 export const MAX_TEXT = 2000;
@@ -38,6 +41,7 @@ export async function createPost({ char, ownerUid, text, images }) {
     likes: 0, dislikes: 0, comments: 0, reposts: 0,
     createdAt: serverTimestamp()
   });
+  notifyMentions(text, char.id, ref.id);
   return toPost(await getDoc(ref));
 }
 
@@ -81,6 +85,7 @@ export async function createRepost({ char, ownerUid, post, text }) {
   batch.set(ref, data);
   batch.update(doc(db, "soc_posts", targetId), { reposts: increment(1) });
   await batch.commit();
+  notifyMentions(text, char.id, ref.id);
   return { id: ref.id, ...data, createdAt: null };
 }
 

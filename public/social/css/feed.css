@@ -1,0 +1,46 @@
+/* Лента, посты и окошко «написать пост». Цвета из переменных сайта. */
+.soc-btn { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: var(--radius); cursor: pointer;
+  background: var(--panel-hover); color: var(--text); border: 1px solid var(--card-line); }
+.soc-btn:hover:not(:disabled) { filter: brightness(1.15); }
+.soc-btn:disabled { opacity: .5; cursor: default; }
+.soc-btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+
+.soc-feed-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.soc-feed-top h2 { margin: 0; }
+
+/* ---- Написать пост ---- */
+.soc-composer { margin-bottom: 16px; }
+.soc-composer-row { display: flex; gap: 12px; align-items: flex-start; }
+.soc-composer textarea { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; border-radius: var(--radius);
+  resize: vertical; min-height: 72px; }
+.soc-composer-bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.soc-composer-bar .soc-spacer { flex: 1; }
+.soc-counter { font-size: 12px; }
+.soc-status { font-size: 13px; }
+.soc-previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.soc-preview { position: relative; width: 84px; height: 84px; }
+.soc-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; border: 1px solid var(--card-line); }
+.soc-preview-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0;
+  background: #000a; color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
+
+/* ---- Пост ---- */
+.soc-feed-list { display: flex; flex-direction: column; gap: 12px; }
+.soc-post-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.soc-linkbtn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.soc-post-who { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
+.soc-post-name { font-weight: 700; }
+button.soc-post-name:hover { text-decoration: underline; }
+.soc-post-time { font-size: 12px; }
+.soc-tag { font-size: 11px; color: var(--muted); border: 1px solid var(--card-line); border-radius: 999px; padding: 1px 8px; }
+.soc-post-del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 18px; padding: 4px 8px;
+  border-radius: 8px; }
+.soc-post-del:hover { color: var(--text); background: var(--panel-hover); }
+.soc-post-text { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.soc-post-imgs { display: grid; gap: 6px; margin-top: 4px; }
+.soc-post-imgs.n1 { grid-template-columns: 1fr; }
+.soc-post-imgs:not(.n1) { grid-template-columns: 1fr 1fr; }
+.soc-post-imgs a { display: block; overflow: hidden; border-radius: 12px; border: 1px solid var(--card-line); }
+.soc-post-imgs img { display: block; width: 100%; max-height: 420px; object-fit: cover; }
+.soc-post-imgs.n1 img { max-height: 520px; object-fit: contain; background: var(--field); }
+.soc-more-wrap { display: flex; justify-content: center; margin: 16px 0; }
+.soc-note { text-align: center; color: var(--muted); padding: 24px 8px; }

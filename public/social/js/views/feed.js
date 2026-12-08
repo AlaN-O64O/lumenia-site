@@ -5,7 +5,10 @@ import { pickFiles, uploadImage } from "../../../js/lib/cloudinary.js";
 import { ctx, currentChar } from "../state.js";
 import { avatarEl } from "../ui/avatar.js";
 import { createPostList } from "../ui/post-list.js";
-import { fetchPage, createPost, MAX_TEXT, MAX_IMAGES } from "../posts.js";
+import { fetchPage, createPost, MAX_TEXT, MAX_IMAGES, fetchFollowingPage } from "../posts.js";
+import { followingIds, blockedIds } from "../relations.js";
+
+let tab = "all";                     // какая закладка открыта: все или подписки
 
 export function renderFeed(host, { isStale }) {
   const me = ctx.me;
@@ -18,17 +21,46 @@ export function renderFeed(host, { isStale }) {
   top.append(refresh);
 
   const composerBox = el("div");
-  host.append(top, composerBox);
+  const tabs = el("div", "soc-tabs");
+  const listBox = el("div");
+  host.append(top, composerBox, tabs, listBox);
 
-  const pl = createPostList(host, {
-    me, char, fetchPage, isStale,
-    emptyText: "Постов пока нет. Напишите первый!",
-    canPrepend: () => true            // новый репост сразу показываем сверху
-  });
-  refresh.onclick = () => pl.reload();
+  let pl = null;
+  let token = 0;
+  function show(key) {
+    tab = key;
+    const my = ++token;
+    [...tabs.children].forEach((b) => b.classList.toggle("active", b.dataset.key === key));
+    listBox.textContent = "";
+    const subs = key === "subs" && char;
+    let ids = null;                  // на кого подписан (грузим один раз на открытие)
+    let hidden = null;
+    pl = createPostList(listBox, {
+      me, char,
+      isStale: () => isStale() || my !== token,
+      fetchPage: !subs ? fetchPage : async (after) => {
+        if (!after || !ids) ids = await followingIds(char.id);
+        return fetchFollowingPage(ids, after);
+      },
+      getHidden: () => char ? (hidden ||= blockedIds(char.id)) : Promise.resolve(new Set()),
+      emptyText: subs ? "Здесь пока пусто. Подпишитесь на кого-нибудь в его профиле." : "Постов пока нет. Напишите первый!",
+      canPrepend: () => !subs
+    });
+  }
+  if (char) {
+    [["all", "Все"], ["subs", "Подписки"]].forEach(([key, label]) => {
+      const b = el("button", "soc-tab", label);
+      b.type = "button";
+      b.dataset.key = key;
+      b.onclick = () => show(key);
+      tabs.append(b);
+    });
+  }
+  show(char ? tab : "all");
+  refresh.onclick = () => show(tab);
 
   if (char) {
-    buildComposer(composerBox, char, (post) => pl.prepend(post));
+    buildComposer(composerBox, char, (post) => { if (tab === "subs") show("all"); else pl.prepend(post); });
   } else {
     const c = el("div", "soc-card");
     c.append(el("p", "soc-muted", "У вас пока нет персонажей, писать посты не от кого. Читать ленту можно."));

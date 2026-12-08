@@ -18,6 +18,7 @@ public/social/
 ├─ reactions.js         лайки/дизлайки (soc_reactions): поставить/сменить/снять, мои реакции, список лайкнувших
 ├─ profiles.js          профили (soc_profiles): своя аватарка и описание, числа для шапки профиля
 ├─ comments.js          комментарии (soc_comments): страница, написать, удалить (с ответами)
+   ├─ relations.js         подписки (soc_follows) и чёрный список (soc_blocks)
    ├─ ui/avatar.js         аватарка или буква
    ├─ ui/sidebar.js        левое меню с поиском
    ├─ ui/post-card.js      карточка поста + кнопки 👍 👎 💬 🔁

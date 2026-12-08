@@ -6,7 +6,7 @@ import { fetchByIds, deletePost } from "../posts.js";
 import { fetchMyReactions } from "../reactions.js";
 
 // opts = { me, char, fetchPage(after), emptyText, isStale(), canPrepend(новыйРепост) }
-export function createPostList(host, { me, char, fetchPage, emptyText, isStale, canPrepend }) {
+export function createPostList(host, { me, char, fetchPage, emptyText, isStale, canPrepend, getHidden }) {
   const list = el("div", "soc-feed-list");
   const note = el("div", "soc-note");
   const moreWrap = el("div", "soc-more-wrap hidden");
@@ -53,7 +53,12 @@ export function createPostList(host, { me, char, fetchPage, emptyText, isStale, 
         origIds.length ? fetchByIds(origIds).catch((e) => { console.warn("Оригиналы:", e); return new Map(); }) : new Map()
       ]);
       if (isStale()) return;
-      r.posts.forEach((p) => list.append(makeCard(p, rx, orig)));
+      // Чёрный список (только лента): прячем посты заблокированных и репосты их постов
+      const hidden = getHidden ? await getHidden().catch((e) => { console.warn("Чёрный список:", e); return new Set(); }) : new Set();
+      if (isStale()) return;
+      r.posts
+        .filter((p) => !hidden.has(p.charId) && !(p.isRepost && hidden.has(orig.get(p.repostOf)?.charId)))
+        .forEach((p) => list.append(makeCard(p, rx, orig)));
       note.textContent = list.children.length ? "" : emptyText;
       moreWrap.classList.toggle("hidden", r.done);
     } catch (e) {

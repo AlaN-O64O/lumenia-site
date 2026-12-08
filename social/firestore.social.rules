@@ -128,6 +128,8 @@ match /soc_comments/{cid} {
             && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.parentId == ''
             && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId))
     && request.resource.data.replyToCharId is string && request.resource.data.replyToCharId.size() <= 100
+    // этап 4: нельзя комментировать, если автор поста заблокировал комментатора
+    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.postCharId + '_' + request.resource.data.charId))
     && request.resource.data.createdAt == request.time;
 
   // Удалить могут: автор, админ, владелец поста; ответ ещё и автор комментария, на который ответили
@@ -155,4 +157,33 @@ match /soc_profiles/{charId} {
     && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
     && request.resource.data.bio is string && request.resource.data.bio.size() <= 500
     && request.resource.data.updatedAt == request.time;
+}
+
+// ---------- ЭТАП 4: подписки и чёрный список ----------
+
+match /soc_follows/{fid} {
+  allow read: if isMember();
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['followerChar', 'followeeChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.keys().hasAll(['followerChar', 'followeeChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && fid == request.resource.data.followerChar + '_' + request.resource.data.followeeChar
+    && request.resource.data.followerChar != request.resource.data.followeeChar
+    && isOwner(request.resource.data.followerChar)
+    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.followeeChar + '_' + request.resource.data.followerChar))
+    && request.resource.data.createdAt == request.time;
+  allow delete: if isMember() && (isAdmin() || isOwner(resource.data.followerChar));
+}
+
+match /soc_blocks/{bid} {
+  allow read: if isMember();
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['blockerChar', 'blockedChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.keys().hasAll(['blockerChar', 'blockedChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && bid == request.resource.data.blockerChar + '_' + request.resource.data.blockedChar
+    && request.resource.data.blockerChar != request.resource.data.blockedChar
+    && isOwner(request.resource.data.blockerChar)
+    && request.resource.data.createdAt == request.time;
+  allow delete: if isMember() && (isAdmin() || isOwner(resource.data.blockerChar));
 }

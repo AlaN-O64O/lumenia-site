@@ -70,6 +70,8 @@ export async function fetchStats(charId) {
     getCountFromServer(query(posts, where("charId", "==", charId), where("isRepost", "==", false))),
     getAggregateFromServer(query(posts, where("charId", "==", charId)), { total: sum("likes") })
   ]);
+  // Ошибку не прячем: в ней Firestore даёт ссылку на создание нужного индекса
+  [p, l].forEach((r) => { if (r.status === "rejected") console.warn("Числа профиля:", r.reason); });
   return {
     posts: p.status === "fulfilled" ? p.value.data().count : null,
     likes: l.status === "fulfilled" ? l.value.data().total : null

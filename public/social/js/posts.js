@@ -99,3 +99,23 @@ export async function deletePost(post) {
   }
   await deleteDoc(ref);
 }
+
+// Лента «Подписки»: запрос «in» берёт не больше 30 id, поэтому идём кусками и склеиваем.
+// after = время последнего показанного поста. Индекс: charId, createdAt (убыв.).
+export async function fetchFollowingPage(ids, after = null) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += 30) chunks.push(ids.slice(i, i + 30));
+  const snaps = await Promise.all(chunks.map((part) => {
+    const parts = [where("charId", "in", part), orderBy("createdAt", "desc")];
+    if (after) parts.push(startAfter(after));
+    return getDocs(query(col(), ...parts, limit(PAGE)));
+  }));
+  const all = snaps.flatMap((s) => s.docs.map(toPost))
+    .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+  const posts = all.slice(0, PAGE);
+  return {
+    posts,
+    last: posts.length ? posts[posts.length - 1].createdAt : null,
+    done: all.length <= PAGE && snaps.every((s) => s.docs.length < PAGE)
+  };
+}

@@ -9,6 +9,7 @@ import { createPostList } from "../ui/post-list.js";
 import { openProfileEditor } from "../ui/profile-editor.js";
 import { fetchProfilePosts } from "../posts.js";
 import { fetchStats } from "../profiles.js";
+import * as rel from "../relations.js";
 
 export function renderProfile(host, { params, isStale }) {
   const c = params.char ? charById(params.char) : currentChar();
@@ -52,6 +53,54 @@ export function renderProfile(host, { params, isStale }) {
     edit.type = "button";
     edit.onclick = () => openProfileEditor(c, me);
     card.append(edit);
+  }
+  // ---- Подписчики и подписки ----
+  const followers = el("b", "", "…");
+  const following = el("b", "", "…");
+  stats.append(stat(followers, "подписчиков"), stat(following, "подписок"));
+  const drawCounts = () => rel.followCounts(c.id)
+    .then((r) => { followers.textContent = r.followers; following.textContent = r.following; })
+    .catch((e) => { console.warn("Подписки:", e); followers.textContent = following.textContent = "?"; });
+  drawCounts();
+
+  // ---- Кнопки на чужом профиле (действует текущий персонаж) ----
+  if (!own && actor) {
+    const row = el("div", "soc-editor-row");
+    const fBtn = el("button", "soc-btn primary", "…");
+    const bBtn = el("button", "soc-btn", "…");
+    fBtn.type = bBtn.type = "button";
+    fBtn.disabled = bBtn.disabled = true;
+    row.append(fBtn, bBtn);
+    card.append(row);
+    let followed = false;
+    let blocked = false;
+    const draw = () => {
+      fBtn.textContent = followed ? "Отписаться" : "Подписаться";
+      bBtn.textContent = blocked ? "Убрать из чёрного списка" : "В чёрный список";
+      fBtn.disabled = bBtn.disabled = false;
+    };
+    const act = async (fn) => {
+      fBtn.disabled = bBtn.disabled = true;
+      try { await fn(); } catch (e) {
+        console.error(e);
+        alert(e.code === "permission-denied" ? "Не получилось: возможно, этот персонаж добавил вас в чёрный список." : "Ошибка: " + (e.code || e.message));
+      }
+      draw();
+      drawCounts();
+    };
+    fBtn.onclick = () => act(async () => {
+      await (followed ? rel.unfollow(actor.id, c.id) : rel.follow(actor.id, c.id, me.uid));
+      followed = !followed;
+    });
+    bBtn.onclick = () => act(async () => {
+      if (blocked) { await rel.unblock(actor.id, c.id); blocked = false; return; }
+      await rel.block(actor.id, c.id, me.uid);
+      blocked = true;
+      if (followed) { await rel.unfollow(actor.id, c.id); followed = false; }
+    });
+    Promise.all([rel.isFollowing(actor.id, c.id), rel.isBlocked(actor.id, c.id)])
+      .then(([f, b]) => { followed = f; blocked = b; draw(); })
+      .catch((e) => console.warn("Подписки:", e));
   }
   host.append(card);
 

@@ -1,0 +1,112 @@
+// Точка входа соцсети. Порядок: кто вошёл → персонажи → текущий персонаж → каркас страницы.
+import { $, el } from "../../js/lib/dom.js";
+import { userReady } from "./auth.js";
+import { loadCharacters, allCharacters } from "./characters.js";
+import { loadProfiles, onProfilesChange } from "./profiles.js";
+import { ctx, mineChars, currentChar, initCurrent, getCurrentId, setCurrent, onCurrentChange } from "./state.js";
+import { registerView, startRouter, navigate, rerender, onRoute } from "./router.js";
+import { createSidebar } from "./ui/sidebar.js";
+import { avatarEl } from "./ui/avatar.js";
+import { renderFeed } from "./views/feed.js";
+import { renderChats } from "./views/chats.js";
+import { renderProfile } from "./views/profile.js";
+import { renderNotifs, renderPost } from "./views/notifs.js";
+import { watchUnread } from "./notifs.js";
+
+const gateEl = $("soc-gate");
+const appEl = $("soc-app");
+
+function showGate(title, text, link) {
+  gateEl.textContent = "";
+  gateEl.append(el("h2", "", title));
+  if (text) gateEl.append(el("p", "", text));
+  if (link) {
+    const a = el("a", "", link.text);
+    a.href = link.href;
+    gateEl.append(a);
+  }
+  gateEl.classList.remove("hidden");
+  appEl.classList.add("hidden");
+}
+
+function buildApp() {
+  registerView("feed", renderFeed);
+  registerView("chats", renderChats);
+  registerView("profile", renderProfile);
+  registerView("notifs", renderNotifs);
+  registerView("post", renderPost);
+
+  // Колокольчик в шапке со счётчиком непрочитанного
+  const bell = el("button", "soc-iconbtn", "🔔");
+  bell.type = "button";
+  bell.title = "Уведомления";
+  const badge = el("span", "soc-badge hidden");
+  bell.append(badge);
+  bell.onclick = () => navigate("notifs");
+  $("soc-theme").before(bell);
+  const baseTitle = document.title;
+  watchUnread((n) => {
+    document.title = (n ? "(" + n + ") " : "") + baseTitle; badge.textContent = n > 99 ? "99+" : String(n); badge.classList.toggle("hidden", !n); });
+
+  const side = $("soc-side");
+  const back = $("soc-back");
+  const closeDrawer = () => { side.classList.remove("open"); back.classList.remove("show"); };
+
+  const sidebar = createSidebar(side, {
+    getMine: mineChars,
+    getAll: allCharacters,
+    getCurrentId,
+    onPickMine: (id) => { setCurrent(id); closeDrawer(); },
+    onPickOther: (id) => { navigate("profile", { char: id }); closeDrawer(); }
+  });
+
+  $("soc-burger").onclick = () => { side.classList.toggle("open"); back.classList.toggle("show"); };
+  back.onclick = closeDrawer;
+  $("soc-theme").onclick = () => { if (window.lumeniaTheme) window.lumeniaTheme.toggle(); };
+  $("soc-nav").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (b) navigate(b.dataset.view);
+  });
+
+  // Подсветка раздела; профиль чужого персонажа не подсвечивает кнопку «Профиль»
+  onRoute((view, params) => {
+    document.querySelectorAll("#soc-nav button").forEach((b) => {
+      const own = view !== "profile" || !params.char || params.char === getCurrentId();
+      b.classList.toggle("active", b.dataset.view === view && own);
+    });
+  });
+
+  // Кнопка «Профиль» показывает аватарку текущего персонажа
+  const drawNavAva = () => { const t = $("soc-nav-ava"); t.textContent = ""; t.append(avatarEl(currentChar())); };
+  drawNavAva();
+
+  onCurrentChange(() => { sidebar.refresh(); drawNavAva(); rerender(); });
+  // Сменили аватарку или описание в профиле: обновляем меню, значок и страницу
+  onProfilesChange(() => { sidebar.refresh(); drawNavAva(); rerender(); });
+  startRouter($("soc-view"));
+}
+
+(async function start() {
+  const me = await userReady;
+  if (!me.user) {
+    return showGate("Нужно войти", "Соцсеть открыта только участникам. Войдите на основном сайте и вернитесь сюда.",
+      { text: "Перейти на сайт", href: "../index.html" });
+  }
+  if (!me.isMember) {
+    return showGate("Нет доступа", "Для этого аккаунта не найден профиль участника. Напишите администратору.",
+      { text: "На главную", href: "../index.html" });
+  }
+  ctx.me = me;
+  try {
+    await loadCharacters();
+  } catch (e) {
+    console.error(e);
+    return showGate("Не удалось загрузить персонажей", "Обновите страницу чуть позже.", null);
+  }
+  // Свои аватарки и описания из соцсети (если не вышло, например правила ещё не опубликованы, живём без них)
+  try { await loadProfiles(); } catch (e) { console.warn("Профили соцсети не загрузились:", e); }
+  initCurrent(mineChars());
+  buildApp();
+  gateEl.classList.add("hidden");
+  appEl.classList.remove("hidden");
+})();

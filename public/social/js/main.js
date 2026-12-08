@@ -2,6 +2,7 @@
 import { $, el } from "../../js/lib/dom.js";
 import { userReady } from "./auth.js";
 import { loadCharacters, allCharacters } from "./characters.js";
+import { loadProfiles, onProfilesChange } from "./profiles.js";
 import { ctx, mineChars, currentChar, initCurrent, getCurrentId, setCurrent, onCurrentChange } from "./state.js";
 import { registerView, startRouter, navigate, rerender, onRoute } from "./router.js";
 import { createSidebar } from "./ui/sidebar.js";
@@ -64,6 +65,8 @@ function buildApp() {
   drawNavAva();
 
   onCurrentChange(() => { sidebar.refresh(); drawNavAva(); rerender(); });
+  // Сменили аватарку или описание в профиле: обновляем меню, значок и страницу
+  onProfilesChange(() => { sidebar.refresh(); drawNavAva(); rerender(); });
   startRouter($("soc-view"));
 }
 
@@ -84,6 +87,8 @@ function buildApp() {
     console.error(e);
     return showGate("Не удалось загрузить персонажей", "Обновите страницу чуть позже.", null);
   }
+  // Свои аватарки и описания из соцсети (если не вышло, например правила ещё не опубликованы, живём без них)
+  try { await loadProfiles(); } catch (e) { console.warn("Профили соцсети не загрузились:", e); }
   initCurrent(mineChars());
   buildApp();
   gateEl.classList.add("hidden");

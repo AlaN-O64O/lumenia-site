@@ -4,8 +4,8 @@ import { el } from "../../../js/lib/dom.js";
 import { pickFiles, uploadImage } from "../../../js/lib/cloudinary.js";
 import { ctx, currentChar } from "../state.js";
 import { avatarEl } from "../ui/avatar.js";
-import { postCard } from "../ui/post-card.js";
-import { fetchPage, createPost, deletePost, MAX_TEXT, MAX_IMAGES } from "../posts.js";
+import { createPostList } from "../ui/post-list.js";
+import { fetchPage, createPost, MAX_TEXT, MAX_IMAGES } from "../posts.js";
 
 export function renderFeed(host, { isStale }) {
   const me = ctx.me;
@@ -18,70 +18,22 @@ export function renderFeed(host, { isStale }) {
   top.append(refresh);
 
   const composerBox = el("div");
-  const list = el("div", "soc-feed-list");
-  const note = el("div", "soc-note");
-  const moreWrap = el("div", "soc-more-wrap");
-  const more = el("button", "soc-btn", "Показать ещё");
-  more.type = "button";
-  moreWrap.append(more);
-  moreWrap.classList.add("hidden");
-  host.append(top, composerBox, list, note, moreWrap);
+  host.append(top, composerBox);
 
-  let last = null;
-  let loading = false;
-
-  function onDelete(post, cardEl) {
-    const own = post.ownerUid === me.uid;
-    const q = own ? "Удалить этот пост?" : "Удалить пост другого участника (вы админ)?";
-    if (!confirm(q)) return;
-    deletePost(post.id)
-      .then(() => { cardEl.remove(); if (!list.children.length) note.textContent = "Постов пока нет."; })
-      .catch((e) => { console.error(e); alert("Не удалось удалить: " + (e.code || e.message)); });
-  }
-
-  async function loadMore() {
-    if (loading) return;
-    loading = true;
-    more.disabled = true;
-    note.textContent = "Загружаю…";
-    try {
-      const r = await fetchPage(last);
-      if (isStale()) return;
-      if (r.last) last = r.last;
-      r.posts.forEach((p) => list.append(postCard(p, { me, onDelete })));
-      note.textContent = list.children.length ? "" : "Постов пока нет. Напишите первый!";
-      moreWrap.classList.toggle("hidden", r.done);
-    } catch (e) {
-      console.error(e);
-      if (!isStale()) note.textContent = "Не удалось загрузить ленту: " + (e.code || e.message);
-    } finally {
-      loading = false;
-      more.disabled = false;
-    }
-  }
-
-  function loadFirst() {
-    list.textContent = "";
-    last = null;
-    moreWrap.classList.add("hidden");
-    return loadMore();
-  }
-
-  more.onclick = loadMore;
-  refresh.onclick = loadFirst;
+  const pl = createPostList(host, {
+    me, char, fetchPage, isStale,
+    emptyText: "Постов пока нет. Напишите первый!",
+    canPrepend: () => true            // новый репост сразу показываем сверху
+  });
+  refresh.onclick = () => pl.reload();
 
   if (char) {
-    buildComposer(composerBox, char, (post) => {
-      note.textContent = "";
-      list.prepend(postCard(post, { me, onDelete }));
-    });
+    buildComposer(composerBox, char, (post) => pl.prepend(post));
   } else {
     const c = el("div", "soc-card");
     c.append(el("p", "soc-muted", "У вас пока нет персонажей, писать посты не от кого. Читать ленту можно."));
     composerBox.append(c);
   }
-
-  loadFirst();
 }
 
 // Окошко нового поста: текст, до 4 картинок (грузятся в Cloudinary), кнопка «Опубликовать» (Ctrl+Enter тоже)

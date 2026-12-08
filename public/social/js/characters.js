@@ -4,7 +4,7 @@
 import { db } from "../../js/core/firebase.js";
 import { collection, query, where, getDocs } from "../../js/core/sdk/firestore.js";
 
-const KEY = "soc_chars_v1";
+const KEY = "soc_chars_v2";
 const TTL = 5 * 60 * 1000;
 let list = [];
 

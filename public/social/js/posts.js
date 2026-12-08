@@ -1,8 +1,8 @@
 // Посты: чтение и запись в Firestore (коллекция soc_posts). Весь обмен с базой для постов только здесь.
 import { db } from "../../js/core/firebase.js";
 import {
-  collection, doc, addDoc, getDoc, getDocs, deleteDoc,
-  query, orderBy, limit, startAfter, serverTimestamp
+  collection, doc, addDoc, getDoc, getDocs, deleteDoc, writeBatch,
+  query, where, orderBy, limit, startAfter, increment, documentId, serverTimestamp
 } from "../../js/core/sdk/firestore.js";
 
 export const PAGE = 20;          // сколько постов за один раз (бережём чтения Firestore)
@@ -41,4 +41,61 @@ export async function createPost({ char, ownerUid, text, images }) {
   return toPost(await getDoc(ref));
 }
 
-export const deletePost = (id) => deleteDoc(doc(db, "soc_posts", id));
+// Посты или репосты одного персонажа (для профиля). Нужен индекс: charId, isRepost, createdAt (убыв.).
+export async function fetchProfilePosts(charId, isRepost, after = null) {
+  const parts = [where("charId", "==", charId), where("isRepost", "==", isRepost), orderBy("createdAt", "desc")];
+  if (after) parts.push(startAfter(after));
+  parts.push(limit(PAGE));
+  const snap = await getDocs(query(col(), ...parts));
+  return {
+    posts: snap.docs.map(toPost),
+    last: snap.docs.length ? snap.docs[snap.docs.length - 1] : null,
+    done: snap.docs.length < PAGE
+  };
+}
+
+// Посты по списку id (для карточек оригиналов в репостах): Map(id → пост). Удалённых в карте нет.
+export async function fetchByIds(ids) {
+  const map = new Map();
+  const uniq = [...new Set(ids)];
+  for (let i = 0; i < uniq.length; i += 30) {
+    const snap = await getDocs(query(col(), where(documentId(), "in", uniq.slice(i, i + 30))));
+    snap.docs.forEach((d) => map.set(d.id, toPost(d)));
+  }
+  return map;
+}
+
+// Репост: новый пост с необязательным комментарием + reposts оригинала +1 (одним пакетом).
+// Репост репоста считается репостом самого оригинала. target = оригинальный пост (или id в repostOf).
+export async function createRepost({ char, ownerUid, post, text }) {
+  const targetId = post.isRepost ? post.repostOf : post.id;
+  const ref = doc(col());
+  const data = {
+    charId: char.id, charName: char.name, ownerUid,
+    text, images: [],
+    isRepost: true, repostOf: targetId,
+    likes: 0, dislikes: 0, comments: 0, reposts: 0,
+    createdAt: serverTimestamp()
+  };
+  const batch = writeBatch(db);
+  batch.set(ref, data);
+  batch.update(doc(db, "soc_posts", targetId), { reposts: increment(1) });
+  await batch.commit();
+  return { id: ref.id, ...data, createdAt: null };
+}
+
+// Удалить пост. У репоста заодно уменьшаем счётчик оригинала; если оригинала уже нет
+// (или счётчик не даёт), просто удаляем сам репост.
+export async function deletePost(post) {
+  const ref = doc(db, "soc_posts", post.id);
+  if (post.isRepost && post.repostOf) {
+    try {
+      const batch = writeBatch(db);
+      batch.delete(ref);
+      batch.update(doc(db, "soc_posts", post.repostOf), { reposts: increment(-1) });
+      await batch.commit();
+      return;
+    } catch (e) { /* оригинал удалён или счётчик уже 0: удаляем только репост */ }
+  }
+  await deleteDoc(ref);
+}

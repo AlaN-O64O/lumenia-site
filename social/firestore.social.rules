@@ -48,3 +48,111 @@ match /soc_posts/{postId} {
   allow delete: if request.auth != null
     && (isAdmin() || resource.data.ownerUid == request.auth.uid);
 }
+
+
+// ---------- ЭТАП 2: реакции и комментарии ----------
+
+// Счётчик поста (лайки, дизлайки, репосты): целое число, не меньше 0, за раз меняется не больше чем на 1
+function socStep(f) {
+  return request.resource.data[f] is int
+    && request.resource.data[f] >= 0
+    && request.resource.data[f] - resource.data[f] <= 1
+    && request.resource.data[f] - resource.data[f] >= -1;
+}
+
+// Счётчик комментариев: +1 за новый комментарий; вниз можно сразу на несколько
+// (при удалении комментария вместе с его ответами; 500 = предел одного пакета записей)
+function socStepComments() {
+  return request.resource.data.comments is int
+    && request.resource.data.comments >= 0
+    && request.resource.data.comments - resource.data.comments <= 1
+    && request.resource.data.comments - resource.data.comments >= -500;
+}
+
+// Второй блок для soc_posts (правила для одного пути складываются: достаточно, чтобы разрешало любое).
+// Здесь любой участник может менять ТОЛЬКО четыре счётчика; текст, автора и картинки так не изменить.
+match /soc_posts/{postId} {
+  allow update: if isMember()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes', 'comments', 'reposts'])
+    && socStep('likes')
+    && socStep('dislikes')
+    && socStepComments()
+    && socStep('reposts');
+}
+
+// Реакция: документ «postId_charId», поэтому один персонаж = один голос на пост
+match /soc_reactions/{rid} {
+  allow read: if isMember();
+
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['postId', 'charId', 'ownerUid', 'postCharId', 'type', 'createdAt'])
+    && request.resource.data.keys().hasAll(['postId', 'charId', 'ownerUid', 'postCharId', 'type', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.postId is string && request.resource.data.postId.matches('[^/]+')
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && rid == request.resource.data.postId + '_' + request.resource.data.charId
+    && isOwner(request.resource.data.charId)
+    // «чей пост» сверяем с самим постом (заодно проверяется, что пост существует)
+    && request.resource.data.postCharId == get(/databases/$(database)/documents/soc_posts/$(request.resource.data.postId)).data.charId
+    && request.resource.data.type in ['like', 'dislike']
+    && request.resource.data.createdAt == request.time;
+
+  // Менять можно только тип (лайк <-> дизлайк), и только свою реакцию
+  allow update: if request.auth != null
+    && resource.data.ownerUid == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['type'])
+    && request.resource.data.type in ['like', 'dislike'];
+
+  allow delete: if request.auth != null
+    && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+}
+
+// Комментарий (parentId пустой) или ответ на комментарий верхнего уровня (как на основном сайте)
+match /soc_comments/{cid} {
+  allow read: if isMember();
+
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['postId', 'postCharId', 'charId', 'ownerUid', 'parentId', 'replyToCharId', 'text', 'createdAt'])
+    && request.resource.data.keys().hasAll(['postId', 'postCharId', 'charId', 'ownerUid', 'parentId', 'replyToCharId', 'text', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && isOwner(request.resource.data.charId)
+    && request.resource.data.postId is string && request.resource.data.postId.matches('[^/]+')
+    && request.resource.data.postCharId == get(/databases/$(database)/documents/soc_posts/$(request.resource.data.postId)).data.charId
+    && request.resource.data.text is string
+    && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+    && request.resource.data.parentId is string
+    // отвечать можно только на комментарий верхнего уровня ЭТОГО ЖЕ поста
+    && (request.resource.data.parentId == ''
+        || (request.resource.data.parentId.matches('[^/]+')
+            && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.parentId == ''
+            && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId))
+    && request.resource.data.replyToCharId is string && request.resource.data.replyToCharId.size() <= 100
+    && request.resource.data.createdAt == request.time;
+
+  // Удалить могут: автор, админ, владелец поста; ответ ещё и автор комментария, на который ответили
+  allow delete: if request.auth != null
+    && (resource.data.ownerUid == request.auth.uid
+        || isAdmin()
+        || get(/databases/$(database)/documents/soc_posts/$(resource.data.postId)).data.ownerUid == request.auth.uid
+        || (resource.data.parentId != ''
+            && get(/databases/$(database)/documents/soc_comments/$(resource.data.parentId)).data.ownerUid == request.auth.uid));
+}
+
+
+// ---------- ЭТАП 3: профиль персонажа (репосты идут через soc_posts и счётчики этапа 2) ----------
+
+// Документ называется так же, как персонаж (soc_profiles/{charId}). Аватарка здесь своя, только для соцсети.
+// Создавать и менять может владелец персонажа; читают все участники.
+match /soc_profiles/{charId} {
+  allow read: if isMember();
+  allow create, update: if isMember()
+    && isOwner(charId)
+    && request.resource.data.keys().hasOnly(['avatar', 'bio', 'ownerUid', 'updatedAt'])
+    && request.resource.data.keys().hasAll(['avatar', 'bio', 'ownerUid', 'updatedAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 500
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.bio is string && request.resource.data.bio.size() <= 500
+    && request.resource.data.updatedAt == request.time;
+}

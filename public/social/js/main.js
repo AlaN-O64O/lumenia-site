@@ -12,6 +12,8 @@ import { renderChats } from "./views/chats.js";
 import { renderProfile } from "./views/profile.js";
 import { renderNotifs, renderPost } from "./views/notifs.js";
 import { watchUnread } from "./notifs.js";
+import { startPresence } from "./presence.js";
+import { loadAliases } from "./aliases.js";
 
 const gateEl = $("soc-gate");
 const appEl = $("soc-app");
@@ -105,6 +107,8 @@ function buildApp() {
   }
   // Свои аватарки и описания из соцсети (если не вышло, например правила ещё не опубликованы, живём без них)
   try { await loadProfiles(); } catch (e) { console.warn("Профили соцсети не загрузились:", e); }
+  try { await loadAliases(me.uid); } catch (e) { console.warn("Имена в чатах не загрузились:", e); }
+  startPresence(me.uid);
   initCurrent(mineChars());
   buildApp();
   gateEl.classList.add("hidden");

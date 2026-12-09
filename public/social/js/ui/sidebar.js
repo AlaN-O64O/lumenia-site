@@ -1,6 +1,6 @@
 // Левое меню: свои персонажи сверху (клик = переключиться), ниже все остальные (клик = открыть профиль).
 import { el } from "../../../js/lib/dom.js";
-import { avatarEl } from "./avatar.js";
+import { avatarEl, avatarOnline } from "./avatar.js";
 
 export function createSidebar(host, { getMine, getAll, getCurrentId, onPickMine, onPickOther }) {
   let filter = "";
@@ -18,7 +18,7 @@ export function createSidebar(host, { getMine, getAll, getCurrentId, onPickMine,
     const who = el("span", "who");
     who.append(el("span", "n", c.name));
     if (c.title) who.append(el("span", "t", c.title));
-    b.append(avatarEl(c), who);
+    b.append(avatarOnline(c), who);
     b.onclick = () => (isMine ? onPickMine(c.id) : onPickOther(c.id));
     if (!isMine || c.id === getCurrentId()) return b;
     // свой другой персонаж: клик по имени переключает, кнопка 👤 открывает его профиль

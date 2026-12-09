@@ -103,6 +103,7 @@ span.soc-ava { background: var(--grad); color: #fff; }
 @media (max-width: 800px) {
   .soc-app { grid-template-columns: minmax(0, 1fr); }
   .soc-top { padding: 0 10px; gap: 8px; }
+  .soc-top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .soc-burger { display: inline-grid; }
   .soc-exit .long { display: none; }
   .soc-exit .short { display: inline; }

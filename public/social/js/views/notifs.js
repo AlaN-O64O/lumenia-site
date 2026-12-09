@@ -1,7 +1,7 @@
 // Список уведомлений (?view=notifs) и один пост (?view=post&id=ID).
 import { el } from "../../../js/lib/dom.js";
 import { charById } from "../characters.js";
-import { ctx, currentChar } from "../state.js";
+import { ctx, currentChar, mineChars, setCurrent } from "../state.js";
 import { navigate } from "../router.js";
 import { avatarEl } from "../ui/avatar.js";
 import { timeAgo } from "../ui/time.js";
@@ -32,8 +32,10 @@ export function renderNotifs(host) {
       const open = button("soc-chat-row", "", () => {
         api.markNotif(n.id);
         if (n.postId) navigate("post", { id: n.postId });
-        else if (n.type === "dmreq" || n.type === "dmok") navigate("chats");
-        else navigate("profile", { char: n.actorChar });
+        else if (n.type === "dmreq" || n.type === "dmok") {
+          if (mineChars().some((c) => c.id === n.forChar)) setCurrent(n.forChar);
+          navigate("chats", { with: n.actorChar, me: n.forChar });
+        } else navigate("profile", { char: n.actorChar });
       });
       const body = el("span", "soc-chat-text");
       body.append(

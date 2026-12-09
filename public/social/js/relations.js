@@ -27,6 +27,7 @@ export const followingIds = (id) => listOf("soc_follows", "followerChar", id, "f
 export const blockedIds = async (id) => new Set(await listOf("soc_blocks", "blockerChar", id, "blockedChar"));
 
 export const followerIds = (id) => listOf("soc_follows", "followeeChar", id, "followerChar");
+export const blockerIds = (id) => listOf("soc_blocks", "blockedChar", id, "blockerChar");   // кто добавил этого персонажа в ЧС
 
 // Числа «подписчиков» и «подписок»
 export async function followCounts(id) {

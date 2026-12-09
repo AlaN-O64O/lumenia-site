@@ -188,120 +188,6 @@ match /soc_blocks/{bid} {
   allow delete: if isMember() && (isAdmin() || isOwner(resource.data.blockerChar));
 }
 
-
-// ---------- ЭТАП 5: личные сообщения ----------
-
-function socChat(id) {
-  return get(/databases/$(database)/documents/soc_chats/$(id)).data;
-}
-function socOwners(charId) {
-  return get(/databases/$(database)/documents/characters/$(charId)).data.ownerUids;
-}
-
-match /soc_chats/{chatId} {
-  // resource == null: проверка «есть ли уже такой чат»
-  allow get: if isMember() && (resource == null || request.auth.uid in resource.data.memberUids);
-  allow list: if isMember() && request.auth.uid in resource.data.memberUids;
-  allow create: if isMember()
-    && request.resource.data.keys().hasOnly(['type', 'members', 'memberUids', 'lastMessage', 'lastAt', 'createdAt'])
-    && request.resource.data.type == 'dm'
-    && request.resource.data.members.size() == 2
-    && request.resource.data.members[0] < request.resource.data.members[1]
-    && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
-    // новый личный чат: либо оба персонажа мои, либо владелец принял заявку (см. soc_dm_requests ниже)
-    && ((isOwner(request.resource.data.members[0]) && isOwner(request.resource.data.members[1]))
-        || socDmOk(request.resource.data.members[0], request.resource.data.members[1]))
-    && (isOwner(request.resource.data.members[0]) || isOwner(request.resource.data.members[1]))
-    && request.resource.data.memberUids.toSet()
-       == socOwners(request.resource.data.members[0]).concat(socOwners(request.resource.data.members[1])).toSet()
-    && request.resource.data.lastMessage == {'text': '', 'charId': ''}
-    && request.resource.data.lastAt == request.time
-    && request.resource.data.createdAt == request.time;
-  allow update: if isMember() && request.auth.uid in resource.data.memberUids
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt'])
-    && request.resource.data.lastMessage.charId in resource.data.members
-    && isOwner(request.resource.data.lastMessage.charId)
-    && request.resource.data.lastMessage.text.size() <= 100
-    && request.resource.data.lastAt == request.time;
-
-  match /messages/{mid} {
-    allow read: if isMember() && request.auth.uid in socChat(chatId).memberUids;
-    allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
-      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'image', 'createdAt'])
-      && request.resource.data.ownerUid == request.auth.uid
-      && request.resource.data.charId in socChat(chatId).members
-      && isOwner(request.resource.data.charId)
-      && request.resource.data.type == 'text'
-      && request.resource.data.text is string
-      && (request.resource.data.text.size() >= 1 || 'image' in request.resource.data) && request.resource.data.text.size() <= 2000
-      && (!('image' in request.resource.data) || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
-      // чёрный список действует только в личке: собеседник не добавил отправителя в чёрный список
-      && (socChat(chatId).type == 'group' || !exists(/databases/$(database)/documents/soc_blocks/$((socChat(chatId).members[0] == request.resource.data.charId
-          ? socChat(chatId).members[1] : socChat(chatId).members[0]) + '_' + request.resource.data.charId)))
-      && request.resource.data.createdAt == request.time;
-  }
-}
-
-match /soc_reads/{rid} {
-  allow read: if isMember();
-  allow create, update: if isMember()
-    && request.resource.data.keys().hasOnly(['chatId', 'charId', 'ownerUid', 'readAt'])
-    && rid == request.resource.data.chatId + '_' + request.resource.data.charId
-    && request.resource.data.ownerUid == request.auth.uid
-    && isOwner(request.resource.data.charId)
-    && request.resource.data.readAt == request.time;
-}
-
-// ---------- ЭТАП 6: группы (складывается с правилами этапа 5) ----------
-
-match /soc_chats/{chatId} {
-  // Группа создаётся только с одним участником (создателем). Остальных добавляют по одному (правило ниже).
-  allow create: if isMember()
-    && request.resource.data.keys().hasOnly(['type', 'name', 'avatar', 'members', 'memberUids', 'creatorChar', 'admins', 'adminUids', 'lastMessage', 'lastAt', 'createdAt'])
-    && request.resource.data.type == 'group'
-    && isOwner(request.resource.data.creatorChar)
-    && request.resource.data.creatorChar in request.resource.data.members
-    && request.resource.data.members == [request.resource.data.creatorChar]
-    && request.resource.data.admins == [request.resource.data.creatorChar]
-    && request.auth.uid in request.resource.data.memberUids
-    && request.auth.uid in request.resource.data.adminUids
-    && request.resource.data.members.size() <= 50
-    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
-    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
-    && request.resource.data.createdAt == request.time;
-
-  // админ группы: название, аватарка, админы, УДАЛЕНИЕ участников. Добавлять людей этим правилом нельзя.
-  allow update: if isMember() && resource.data.type == 'group'
-    && request.auth.uid in resource.data.adminUids
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
-    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
-    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
-    && request.resource.data.members.size() <= 50
-    && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
-    && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).size() == 0;
-
-  // выход: убрать можно только себя (кто выходит, записано в lastMessage.charId)
-  allow update: if isMember() && resource.data.type == 'group'
-    && isOwner(request.resource.data.lastMessage.charId)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
-    && request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.resource.data.lastMessage.charId].toSet())
-    && resource.data.memberUids.hasAll(request.resource.data.memberUids)
-    && resource.data.admins.hasAll(request.resource.data.admins)
-    && resource.data.adminUids.hasAll(request.resource.data.adminUids);
-
-  match /messages/{mid} {
-    allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
-      && socChat(chatId).type == 'group'
-      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'createdAt'])
-      && request.resource.data.type == 'system'
-      && request.resource.data.ownerUid == request.auth.uid
-      && request.resource.data.charId in socChat(chatId).members
-      && isOwner(request.resource.data.charId)
-      && request.resource.data.text.size() <= 2000
-      && request.resource.data.createdAt == request.time;
-  }
-}
-
 // ---------- ЭТАП 7: уведомления ----------
 
 function socNotifOk() {
@@ -334,46 +220,102 @@ match /soc_posts/{postId} {
     && request.resource.data.editedAt == request.time;
 }
 
-// ---------- ЭТАП 9: заявки на личный чат ----------
+// ---------- ЧАТЫ: личные (с заявкой), группы, приглашения, имена, статус ----------
 
-// Заявка принята? (id заявки «от_кому»). Проверяем в обе стороны.
-function socReqOk(a, b) {
-  return exists(/databases/$(database)/documents/soc_dm_requests/$(a + '_' + b))
-    && get(/databases/$(database)/documents/soc_dm_requests/$(a + '_' + b)).data.status == 'accepted';
-}
-function socDmOk(a, b) { return socReqOk(a, b) || socReqOk(b, a); }
-
-match /soc_dm_requests/{rid} {
-  allow get: if isMember() && (resource == null || request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
-  allow list: if isMember() && (request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
-
-  allow create: if isMember()
-    && request.resource.data.keys().hasOnly(['fromChar', 'toChar', 'fromUid', 'toUids', 'status', 'text', 'createdAt'])
-    && request.resource.data.keys().hasAll(['fromChar', 'toChar', 'fromUid', 'toUids', 'status', 'text', 'createdAt'])
-    && request.resource.data.fromUid == request.auth.uid
-    && isOwner(request.resource.data.fromChar)
-    && request.resource.data.fromChar != request.resource.data.toChar
-    && rid == request.resource.data.fromChar + '_' + request.resource.data.toChar
-    && request.resource.data.status == 'pending'
-    && request.resource.data.toUids.toSet() == socOwners(request.resource.data.toChar).toSet()
-    && request.resource.data.text is string && request.resource.data.text.size() <= 200
-    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.toChar + '_' + request.resource.data.fromChar))
-    && request.resource.data.createdAt == request.time;
-
-  // отвечает только владелец того, кому написали
-  allow update: if isMember() && request.auth.uid in resource.data.toUids
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-    && request.resource.data.status in ['accepted', 'declined'];
-
-  allow delete: if isMember() && (request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
-}
-
-// ---------- ЭТАП 10: добавить в группу ОДНОГО участника, только при взаимной подписке ----------
-
-function socAdded() { return request.resource.data.members[resource.data.members.size()]; }
+function socChat(id) { return get(/databases/$(database)/documents/soc_chats/$(id)).data; }
+function socOwners(charId) { return get(/databases/$(database)/documents/characters/$(charId)).data.ownerUids; }
 function socFollows(a, b) { return exists(/databases/$(database)/documents/soc_follows/$(a + '_' + b)); }
+// by добавил who в чёрный список
+function socBlocked(by, who) { return exists(/databases/$(database)/documents/soc_blocks/$(by + '_' + who)); }
+// кого добавляют в группу: новый последний элемент списка members
+function socAdded() { return request.resource.data.members[resource.data.members.size()]; }
 
 match /soc_chats/{chatId} {
+  allow get: if isMember() && (resource == null || request.auth.uid in resource.data.memberUids);
+  allow list: if isMember() && request.auth.uid in resource.data.memberUids;
+
+  // Личный чат. active: оба персонажа мои. pending: заявка (писать нельзя, пока не примут).
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['type', 'members', 'memberUids', 'state', 'initiator', 'lastMessage', 'lastAt', 'createdAt'])
+    && request.resource.data.type == 'dm'
+    && request.resource.data.members.size() == 2
+    && request.resource.data.members[0] < request.resource.data.members[1]
+    && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+    && request.resource.data.initiator in request.resource.data.members
+    && isOwner(request.resource.data.initiator)
+    && request.resource.data.memberUids.toSet()
+       == socOwners(request.resource.data.members[0]).concat(socOwners(request.resource.data.members[1])).toSet()
+    && request.resource.data.lastMessage.charId in ['', request.resource.data.initiator]
+    && request.resource.data.lastMessage.text.size() <= 100
+    && request.resource.data.lastAt == request.time
+    && request.resource.data.createdAt == request.time
+    && ((request.resource.data.state == 'active'
+          && isOwner(request.resource.data.members[0]) && isOwner(request.resource.data.members[1]))
+        || (request.resource.data.state == 'pending'
+          && !socBlocked(request.resource.data.initiator == request.resource.data.members[0]
+               ? request.resource.data.members[1] : request.resource.data.members[0],
+             request.resource.data.initiator)));
+
+  // Группа: создаётся с одним создателем, остальных добавляют по одному
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['type', 'name', 'avatar', 'about', 'members', 'memberUids', 'creatorChar', 'admins', 'adminUids', 'lastMessage', 'lastAt', 'createdAt'])
+    && request.resource.data.type == 'group'
+    && isOwner(request.resource.data.creatorChar)
+    && request.resource.data.members == [request.resource.data.creatorChar]
+    && request.resource.data.admins == [request.resource.data.creatorChar]
+    && request.auth.uid in request.resource.data.memberUids
+    && request.auth.uid in request.resource.data.adminUids
+    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.about is string && request.resource.data.about.size() <= 300
+    && request.resource.data.createdAt == request.time;
+
+  // Новое сообщение: обновляем «последнее сообщение» (только в активном чате)
+  allow update: if isMember() && request.auth.uid in resource.data.memberUids
+    && resource.data.get('state', 'active') == 'active'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt'])
+    && request.resource.data.lastMessage.charId in resource.data.members
+    && isOwner(request.resource.data.lastMessage.charId)
+    && request.resource.data.lastMessage.text.size() <= 100
+    && request.resource.data.lastAt == request.time;
+
+  // Приняли или отклонили заявку: только владелец того, кому написали
+  allow update: if isMember() && resource.data.type == 'dm'
+    && resource.data.get('state', 'active') in ['pending', 'declined']
+    && isOwner(resource.data.initiator == resource.data.members[0] ? resource.data.members[1] : resource.data.members[0])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+    && request.resource.data.state in ['active', 'declined'];
+
+  // Отправить заявку снова после отказа (если не в чёрном списке)
+  allow update: if isMember() && resource.data.type == 'dm'
+    && resource.data.get('state', 'active') == 'declined'
+    && isOwner(resource.data.initiator)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+    && request.resource.data.state == 'pending'
+    && !socBlocked(resource.data.initiator == resource.data.members[0] ? resource.data.members[1] : resource.data.members[0],
+                   resource.data.initiator);
+
+  // Админ группы: название, фото, описание, админы, УДАЛЕНИЕ участников. Добавлять людей этим правилом нельзя.
+  allow update: if isMember() && resource.data.type == 'group'
+    && request.auth.uid in resource.data.adminUids
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'about', 'members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 300))
+    && request.resource.data.members.size() <= 50
+    && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
+    && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).size() == 0;
+
+  // Выход из группы: убрать можно только себя
+  allow update: if isMember() && resource.data.type == 'group'
+    && isOwner(request.resource.data.lastMessage.charId)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.resource.data.lastMessage.charId].toSet())
+    && resource.data.memberUids.hasAll(request.resource.data.memberUids)
+    && resource.data.admins.hasAll(request.resource.data.admins)
+    && resource.data.adminUids.hasAll(request.resource.data.adminUids);
+
+  // Админ добавляет ОДНОГО: взаимная подписка, и добавляемый не заблокировал добавляющего
   allow update: if isMember() && resource.data.type == 'group'
     && request.auth.uid in resource.data.adminUids
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'lastMessage', 'lastAt'])
@@ -385,6 +327,129 @@ match /soc_chats/{chatId} {
     && request.resource.data.lastMessage.charId in resource.data.members
     && socFollows(request.resource.data.lastMessage.charId, socAdded())
     && socFollows(socAdded(), request.resource.data.lastMessage.charId)
+    && !socBlocked(socAdded(), request.resource.data.lastMessage.charId)
     && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().union(socOwners(socAdded()).toSet())
     && request.resource.data.lastMessage.text.size() <= 100;
+
+  // Вступление по приглашению (документ soc_invites/{группа}_{персонаж})
+  allow update: if isMember() && resource.data.type == 'group'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.members.size() == resource.data.members.size() + 1
+    && request.resource.data.members.size() <= 50
+    && request.resource.data.members[0:resource.data.members.size()] == resource.data.members
+    && !(socAdded() in resource.data.members)
+    && isOwner(socAdded())
+    && request.resource.data.lastMessage.charId == socAdded()
+    && exists(/databases/$(database)/documents/soc_invites/$(chatId + '_' + socAdded()))
+    && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().union(socOwners(socAdded()).toSet())
+    && request.resource.data.lastMessage.text.size() <= 100;
+
+  match /messages/{mid} {
+    allow read: if isMember() && request.auth.uid in socChat(chatId).memberUids;
+
+    // Обычное сообщение или приглашение в группу (приглашения только в личке)
+    allow create: if isMember() && request.auth.uid in socChat(chatId).memberUids
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'image', 'groupId', 'createdAt'])
+      && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.charId in socChat(chatId).members
+      && isOwner(request.resource.data.charId)
+      && request.resource.data.type in ['text', 'invite']
+      && (request.resource.data.type == 'text' || socChat(chatId).type == 'dm')
+      && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+      && (request.resource.data.type == 'invite' || request.resource.data.text.size() >= 1 || 'image' in request.resource.data)
+      && (!('image' in request.resource.data) || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
+      && (!('groupId' in request.resource.data) || (request.resource.data.groupId is string && request.resource.data.groupId.size() <= 40))
+      && socChat(chatId).get('state', 'active') == 'active'
+      && (socChat(chatId).type == 'group'
+          || !socBlocked(socChat(chatId).members[0] == request.resource.data.charId
+               ? socChat(chatId).members[1] : socChat(chatId).members[0], request.resource.data.charId))
+      && request.resource.data.createdAt == request.time;
+
+    // Первое сообщение заявки: пишется в том же пакете, что создаёт чат (чата ещё нет)
+    allow create: if isMember()
+      && !exists(/databases/$(database)/documents/soc_chats/$(chatId))
+      && getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.type == 'dm'
+      && getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.state == 'pending'
+      && request.auth.uid in getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.memberUids
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'groupId', 'createdAt'])
+      && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.charId == getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.initiator
+      && isOwner(request.resource.data.charId)
+      && request.resource.data.type in ['text', 'invite']
+      && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 200
+      && (!('groupId' in request.resource.data) || (request.resource.data.groupId is string && request.resource.data.groupId.size() <= 40))
+      && request.resource.data.createdAt == request.time;
+
+    // Служебные записи в группе (вошёл, вышел, добавил...). getAfter нужен, чтобы вступающий мог записать своё вступление.
+    allow create: if isMember()
+      && socChat(chatId).type == 'group'
+      && request.resource.data.keys().hasOnly(['charId', 'ownerUid', 'type', 'text', 'createdAt'])
+      && request.resource.data.type == 'system'
+      && request.resource.data.ownerUid == request.auth.uid
+      && isOwner(request.resource.data.charId)
+      && (request.auth.uid in socChat(chatId).memberUids
+          || request.auth.uid in getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.memberUids)
+      && (request.resource.data.charId in socChat(chatId).members
+          || request.resource.data.charId in getAfter(/databases/$(database)/documents/soc_chats/$(chatId)).data.members)
+      && request.resource.data.text.size() <= 2000
+      && request.resource.data.createdAt == request.time;
+  }
+}
+
+match /soc_reads/{rid} {
+  allow read: if isMember();
+  allow create, update: if isMember()
+    && request.resource.data.keys().hasOnly(['chatId', 'charId', 'ownerUid', 'readAt'])
+    && rid == request.resource.data.chatId + '_' + request.resource.data.charId
+    && request.resource.data.ownerUid == request.auth.uid
+    && isOwner(request.resource.data.charId)
+    && request.resource.data.readAt == request.time;
+}
+
+// Приглашение в группу: soc_invites/{группа}_{кого приглашают}
+match /soc_invites/{iid} {
+  allow read: if isMember();
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['groupId', 'charId', 'inviterChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.keys().hasAll(['groupId', 'charId', 'inviterChar', 'ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.groupId is string && request.resource.data.groupId.matches('[^/]+')
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && iid == request.resource.data.groupId + '_' + request.resource.data.charId
+    && isOwner(request.resource.data.inviterChar)
+    && get(/databases/$(database)/documents/soc_chats/$(request.resource.data.groupId)).data.type == 'group'
+    && request.auth.uid in get(/databases/$(database)/documents/soc_chats/$(request.resource.data.groupId)).data.adminUids
+    && request.resource.data.inviterChar in get(/databases/$(database)/documents/soc_chats/$(request.resource.data.groupId)).data.members
+    && !(request.resource.data.charId in get(/databases/$(database)/documents/soc_chats/$(request.resource.data.groupId)).data.members)
+    && !socBlocked(request.resource.data.charId, request.resource.data.inviterChar)
+    && request.resource.data.createdAt == request.time;
+  allow delete: if isMember()
+    && (resource.data.ownerUid == request.auth.uid
+        || isOwner(resource.data.charId)
+        || isAdmin()
+        || request.auth.uid in get(/databases/$(database)/documents/soc_chats/$(resource.data.groupId)).data.adminUids);
+}
+
+// Имя и фото собеседника «только для меня» (видно только мне, только в чатах)
+match /soc_aliases/{aid} {
+  allow read: if isMember() && resource.data.ownerUid == request.auth.uid;
+  allow create, update: if isMember()
+    && request.resource.data.keys().hasOnly(['ownerUid', 'charId', 'name', 'avatar', 'updatedAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.charId is string && request.resource.data.charId.matches('[^/]+')
+    && aid == request.auth.uid + '_' + request.resource.data.charId
+    && request.resource.data.name is string && request.resource.data.name.size() <= 60
+    && request.resource.data.avatar is string
+    && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
+    && request.resource.data.updatedAt == request.time;
+  allow delete: if isMember() && resource.data.ownerUid == request.auth.uid;
+}
+
+// Статус «в сети»: аккаунт отмечается раз в несколько минут
+match /soc_presence/{uid} {
+  allow read: if isMember();
+  allow create, update: if isMember() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['uid', 'lastSeen'])
+    && request.resource.data.uid == uid
+    && request.resource.data.lastSeen == request.time;
 }

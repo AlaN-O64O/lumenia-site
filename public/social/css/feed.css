@@ -220,3 +220,39 @@ button.soc-actnum:disabled { cursor: default; }
   .soc-modal-back { align-items: flex-end; padding: 0; }
   .soc-modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 88dvh; }
 }
+
+/* ===== Цвитор v2: статус, чаты, группы ===== */
+.soc-ava-wrap { position: relative; display: inline-flex; flex: none; }
+.soc-dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; display: none;
+  background: #3ddc84; border: 2px solid var(--panel); }
+.soc-dot.on { display: block; animation: socGlow 2.2s ease-in-out infinite; }
+.soc-ava-wrap.big .soc-dot { width: 18px; height: 18px; border-width: 3px; right: 2px; bottom: 2px; }
+@keyframes socGlow {
+  0%, 100% { box-shadow: 0 0 4px 1px rgba(61, 220, 132, .85); }
+  50% { box-shadow: 0 0 11px 4px rgba(61, 220, 132, .5); }
+}
+.soc-online { color: #3ddc84 !important; }
+
+.soc-chatwho { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px; background: none; border: 0;
+  text-align: left; cursor: pointer; border-radius: 12px; }
+.soc-chatwho:hover { background: var(--panel-hover); }
+.soc-chattitles { min-width: 0; display: flex; flex-direction: column; }
+.soc-chattitles b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-chattitles small { font-size: 12px; }
+
+.soc-bottom { border-top: 1px solid var(--card-line); background: var(--panel-solid); }
+.soc-bottom .soc-compose { border-top: 0; }
+.soc-notice { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 14px;
+  text-align: center; color: var(--muted); }
+.soc-invite { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+.soc-info-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; margin-bottom: 12px; }
+.soc-info-head h2 { margin: 6px 0 0; }
+.soc-bigimg { width: 100%; border-radius: 12px; display: block; }
+.soc-sect { margin: 16px 4px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.soc-wide { width: 100%; margin: 8px 0; }
+.soc-member { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.soc-member .soc-chat-row { flex: 1; min-width: 0; }
+.soc-mini { border: 1px solid var(--card-line); background: var(--panel-hover); color: var(--text); border-radius: 999px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.soc-mini.danger, .soc-btn.danger { color: #ff7a8e; }

@@ -37,13 +37,14 @@ function buildApp() {
   registerView("post", renderPost);
 
   // Колокольчик в шапке со счётчиком непрочитанного
-  const bell = el("button", "soc-iconbtn", "🔔");
+  const bell = el("button", "soc-iconbtn");
   bell.type = "button";
   bell.title = "Уведомления";
+  bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
   const badge = el("span", "soc-badge hidden");
   bell.append(badge);
   bell.onclick = () => navigate("notifs");
-  $("soc-theme").before(bell);
+  $("soc-tools").append(bell);
   const baseTitle = document.title;
   watchUnread((n) => {
     document.title = (n ? "(" + n + ") " : "") + baseTitle; badge.textContent = n > 99 ? "99+" : String(n); badge.classList.toggle("hidden", !n); });
@@ -62,7 +63,6 @@ function buildApp() {
 
   $("soc-burger").onclick = () => { side.classList.toggle("open"); back.classList.toggle("show"); };
   back.onclick = closeDrawer;
-  $("soc-theme").onclick = () => { if (window.lumeniaTheme) window.lumeniaTheme.toggle(); };
   $("soc-nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-view]");
     if (b) navigate(b.dataset.view);

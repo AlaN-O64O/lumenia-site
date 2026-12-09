@@ -86,7 +86,12 @@ function buildComposer(box, char, onPosted) {
   const status = el("span", "soc-muted soc-status");
   const send = el("button", "soc-btn primary", "Опубликовать");
   send.type = "button";
-  bar.append(photoBtn, counter, status, el("span", "soc-spacer"), send);
+  const spLabel = el("label", "soc-spoiler-check");
+  const spBox = document.createElement("input");
+  spBox.type = "checkbox";
+  spLabel.append(spBox, " 🙈 Спойлер");
+  spLabel.title = "Пост будет размыт, пока на него не нажмут";
+  bar.append(photoBtn, spLabel, counter, status, el("span", "soc-spacer"), send);
   card.append(row, previews, bar);
   box.append(card);
 
@@ -140,8 +145,9 @@ function buildComposer(box, char, onPosted) {
     sync();
     status.textContent = "Публикую…";
     try {
-      const post = await createPost({ char, ownerUid: ctx.me.uid, text: ta.value.trim(), images: [...images] });
+      const post = await createPost({ char, ownerUid: ctx.me.uid, text: ta.value.trim(), images: [...images], spoiler: spBox.checked });
       ta.value = "";
+      spBox.checked = false;
       images = [];
       drawPreviews();
       status.textContent = "";

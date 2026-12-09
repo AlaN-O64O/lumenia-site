@@ -11,7 +11,8 @@ import * as api from "../notifs.js";
 
 const TEXT = {
   like: "лайкнул(а) пост", dislike: "дизлайкнул(а) пост", comment: "прокомментировал(а) пост",
-  reply: "ответил(а) на комментарий", repost: "сделал(а) репост", follow: "подписался(ась)", mention: "упомянул(а) вас"
+  reply: "ответил(а) на комментарий", repost: "сделал(а) репост", follow: "подписался(ась)", mention: "упомянул(а) вас",
+  dmreq: "хочет написать вам (заявка на чат)", dmok: "принял(а) заявку на чат"
 };
 const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
 
@@ -31,6 +32,7 @@ export function renderNotifs(host) {
       const open = button("soc-chat-row", "", () => {
         api.markNotif(n.id);
         if (n.postId) navigate("post", { id: n.postId });
+        else if (n.type === "dmreq" || n.type === "dmok") navigate("chats");
         else navigate("profile", { char: n.actorChar });
       });
       const body = el("span", "soc-chat-text");

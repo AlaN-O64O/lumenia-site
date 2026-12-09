@@ -6,7 +6,8 @@ import {
 } from "../../js/core/sdk/firestore.js";
 import { notifyMentions } from "./notifs.js";
 
-export const editPost = (id, text) => updateDoc(doc(db, "soc_posts", id), { text, editedAt: serverTimestamp() });
+export const editPost = (id, text, spoiler = false) =>
+  updateDoc(doc(db, "soc_posts", id), { text, spoiler: !!spoiler, editedAt: serverTimestamp() });
 
 export const PAGE = 20;          // сколько постов за один раз (бережём чтения Firestore)
 export const MAX_TEXT = 2000;
@@ -29,13 +30,14 @@ export async function fetchPage(after = null) {
 }
 
 // Новый пост от лица персонажа char. Возвращает созданный пост (с серверным временем).
-export async function createPost({ char, ownerUid, text, images }) {
+export async function createPost({ char, ownerUid, text, images, spoiler = false }) {
   const ref = await addDoc(col(), {
     charId: char.id,
     charName: char.name,          // снимок имени: покажем, если персонаж потом удалят
     ownerUid,
     text,
     images,
+    spoiler: !!spoiler,
     isRepost: false,              // репосты появятся на этапе 3
     repostOf: "",
     likes: 0, dislikes: 0, comments: 0, reposts: 0,

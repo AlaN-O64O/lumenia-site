@@ -129,3 +129,94 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-msg-system { align-self: center; font-size: 12px; text-align: center; }
 .soc-badge { font-size: 11px; margin-left: 2px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); }
 .soc-msg img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; }
+
+/* ===== Цвитор: оформление (в конец feed.css) ===== */
+.soc-view > * { animation: socIn .25s ease both; }
+@keyframes socIn { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .soc-view > * { animation: none; } }
+
+/* кнопки и заголовки */
+.soc-btn { border-radius: 999px; padding: 8px 16px; font-weight: 600; background: var(--panel-hover); border: 1px solid var(--card-line);
+  transition: border-color .15s, transform .15s, filter .15s; }
+.soc-btn:hover:not(:disabled) { filter: none; border-color: var(--accent); }
+.soc-btn.primary { background: var(--grad); border: 0; color: #fff; box-shadow: 0 4px 14px rgba(124, 108, 255, .3); }
+.soc-btn.primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+.soc-feed-top { margin-bottom: 16px; gap: 10px; flex-wrap: wrap; }
+.soc-feed-top h2 { font-size: 22px; font-weight: 800; }
+.soc-badge { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; line-height: 18px; margin: 0; padding: 0 5px;
+  text-align: center; font-size: 11px; font-weight: 700; border-radius: 9px; background: var(--accent-2); color: #fff; }
+
+/* написать пост, вкладки */
+.soc-composer { padding: 14px; }
+.soc-composer textarea { border-radius: 14px; }
+.soc-spoiler-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); cursor: pointer; user-select: none; }
+.soc-tabs { padding: 4px; background: var(--panel); border: 1px solid var(--card-line); border-radius: 999px; }
+.soc-tab { border: 0; border-radius: 999px; font-weight: 600; }
+.soc-tab.active { background: var(--grad); color: #fff; box-shadow: none; }
+
+/* посты */
+.soc-post { padding: 16px 16px 10px; transition: border-color .15s; }
+.soc-post:hover { border-color: #38426a; }
+.soc-post-text { font-size: 15.5px; }
+.soc-actions { border-top: 0; padding-top: 4px; margin-top: 8px; }
+.soc-act.on { background: rgba(124, 108, 255, .16); box-shadow: none; }
+
+/* спойлер */
+.soc-post-body { position: relative; }
+.soc-post-body:empty { display: none; }
+.soc-spoiler { overflow: hidden; border-radius: 14px; min-height: 72px; }
+.soc-spoiler > :not(.soc-spoiler-btn) { filter: blur(18px) saturate(.7); pointer-events: none; user-select: none; transform: scale(1.03); }
+.soc-spoiler-btn { position: absolute; inset: 0; width: 100%; border: 0; cursor: pointer; color: #fff; font-weight: 600;
+  background: rgba(10, 12, 20, .35); text-shadow: 0 1px 6px #000; display: grid; place-items: center; padding: 8px; }
+
+/* чаты */
+.soc-chat-row { border-radius: 14px; padding: 10px; transition: background .12s; }
+.soc-chat-text b { font-weight: 700; }
+.soc-unread { width: 10px; height: 10px; background: var(--grad); }
+.soc-req { display: flex; align-items: center; gap: 10px; padding: 10px; margin-top: 8px; border-radius: 14px;
+  background: var(--panel-hover); flex-wrap: wrap; }
+.soc-req .soc-chat-text { min-width: 140px; white-space: normal; }
+.soc-gatecard { text-align: center; padding: 28px 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.soc-gatecard h2 { margin: 0; }
+.soc-gatecard p { margin: 0; max-width: 420px; }
+.soc-gatecard .soc-repost-ta { max-width: 420px; }
+
+.soc-chatview { display: flex; flex-direction: column; height: calc(100dvh - var(--soc-top) - 44px); min-height: 420px;
+  background: var(--panel); border: 1px solid var(--card-line); border-radius: 20px; overflow: hidden; }
+.soc-chatview > .soc-btn { align-self: center; flex: none; margin: 8px 0 0; }
+.soc-chathead { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--card-line); background: var(--panel-solid); }
+.soc-chathead h2 { margin: 0; flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-msgs { flex: 1; height: auto; margin: 0; padding: 14px; gap: 4px; min-height: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px); background-size: 18px 18px; }
+.soc-msg { max-width: 78%; border: 0; background: var(--panel-hover); padding: 8px 12px 6px; border-radius: 18px 18px 18px 6px; }
+.soc-msg.mine { background: var(--grad); color: #fff; border-radius: 18px 18px 6px 18px; }
+.soc-msg b { display: block; font-size: 12px; color: var(--accent-2); }
+.soc-msg small { display: block; text-align: right; font-size: 11px; margin-top: 2px; }
+.soc-msg.mine small { color: rgba(255, 255, 255, .75); }
+.soc-msg-system { background: rgba(255, 255, 255, .06); padding: 3px 12px; border-radius: 999px; margin: 6px 0; }
+.soc-chatview .soc-cm-err { padding: 0 14px 6px; }
+.soc-cm-err:empty { display: none; }
+.soc-compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px; border-top: 1px solid var(--card-line); background: var(--panel-solid); }
+.soc-compose textarea { flex: 1; min-height: 42px; max-height: 140px; resize: none; border-radius: 22px; padding: 10px 16px; }
+.soc-round { width: 42px; height: 42px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center;
+  cursor: pointer; background: var(--panel-hover); color: var(--text); }
+.soc-round svg { width: 20px; height: 20px; }
+.soc-round.send { background: var(--grad); color: #fff; }
+.soc-round:disabled { opacity: .45; cursor: default; }
+@media (max-width: 800px) {
+  .soc-chatview { height: calc(100dvh - var(--soc-top) - var(--soc-nav) - 28px); border-radius: 16px; }
+}
+
+/* профиль */
+.soc-profile { position: relative; overflow: hidden; padding-top: 70px; }
+.soc-profile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 92px; background: var(--grad); opacity: .85; }
+.soc-profile-head { position: relative; align-items: flex-end; }
+.soc-ava.big { border: 4px solid var(--panel); }
+
+/* окна */
+.soc-modal-back { background: rgba(5, 7, 12, .6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.soc-modal { border-radius: 20px; }
+@media (max-width: 800px) {
+  .soc-modal-back { align-items: flex-end; padding: 0; }
+  .soc-modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 88dvh; }
+}

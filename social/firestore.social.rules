@@ -3,7 +3,6 @@
 // между двумя маркерами SOCIAL RULES START и SOCIAL RULES END (оба в виде комментариев).
 // Используются уже существующие функции: isMember(), isAdmin(), isOwner(charId), myNick().
 // Все коллекции соцсети начинаются с soc_, свои функции с socXxx.
-// Каждый этап ДОБАВЛЯЕТ сюда свои блоки (или помечено, какой блок заменить).
 
 // ---------- ЭТАП 1: посты ----------
 
@@ -18,9 +17,9 @@ match /soc_posts/{postId} {
   allow read: if isMember();
 
   // Пост пишется только от СВОЕГО персонажа, счётчики начинаются с нуля, время ставит сервер.
-  // Поля isRepost / repostOf уже предусмотрены для репостов (этап 3): репост = isRepost true + id оригинала.
+  // spoiler (блюр как в Телеграме) необязательное поле: true/false.
   allow create: if isMember()
-    && request.resource.data.keys().hasOnly(['charId', 'charName', 'ownerUid', 'text', 'images', 'isRepost', 'repostOf', 'likes', 'dislikes', 'comments', 'reposts', 'createdAt'])
+    && request.resource.data.keys().hasOnly(['charId', 'charName', 'ownerUid', 'text', 'images', 'isRepost', 'repostOf', 'likes', 'dislikes', 'comments', 'reposts', 'createdAt', 'spoiler'])
     && request.resource.data.keys().hasAll(['charId', 'charName', 'ownerUid', 'text', 'images', 'isRepost', 'repostOf', 'likes', 'dislikes', 'comments', 'reposts', 'createdAt'])
     && request.resource.data.ownerUid == request.auth.uid
     && request.resource.data.charId is string
@@ -42,9 +41,10 @@ match /soc_posts/{postId} {
     && request.resource.data.dislikes == 0
     && request.resource.data.comments == 0
     && request.resource.data.reposts == 0
-    && request.resource.data.createdAt == request.time;
+    && request.resource.data.createdAt == request.time
+    && (!('spoiler' in request.resource.data) || request.resource.data.spoiler is bool);
 
-  // Удалить пост может автор (владелец) или админ. Менять посты пока нельзя (счётчики добавит этап 2).
+  // Удалить пост может автор (владелец) или админ.
   allow delete: if request.auth != null
     && (isAdmin() || resource.data.ownerUid == request.auth.uid);
 }
@@ -128,7 +128,7 @@ match /soc_comments/{cid} {
             && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.parentId == ''
             && get(/databases/$(database)/documents/soc_comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId))
     && request.resource.data.replyToCharId is string && request.resource.data.replyToCharId.size() <= 100
-    // этап 4: нельзя комментировать, если автор поста заблокировал комментатора
+    // нельзя комментировать, если автор поста заблокировал комментатора
     && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.postCharId + '_' + request.resource.data.charId))
     && request.resource.data.createdAt == request.time;
 
@@ -142,7 +142,7 @@ match /soc_comments/{cid} {
 }
 
 
-// ---------- ЭТАП 3: профиль персонажа (репосты идут через soc_posts и счётчики этапа 2) ----------
+// ---------- ЭТАП 3: профиль персонажа ----------
 
 // Документ называется так же, как персонаж (soc_profiles/{charId}). Аватарка здесь своя, только для соцсети.
 // Создавать и менять может владелец персонажа; читают все участники.
@@ -208,6 +208,9 @@ match /soc_chats/{chatId} {
     && request.resource.data.members.size() == 2
     && request.resource.data.members[0] < request.resource.data.members[1]
     && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+    // новый личный чат: либо оба персонажа мои, либо владелец принял заявку (см. soc_dm_requests ниже)
+    && ((isOwner(request.resource.data.members[0]) && isOwner(request.resource.data.members[1]))
+        || socDmOk(request.resource.data.members[0], request.resource.data.members[1]))
     && (isOwner(request.resource.data.members[0]) || isOwner(request.resource.data.members[1]))
     && request.resource.data.memberUids.toSet()
        == socOwners(request.resource.data.members[0]).concat(socOwners(request.resource.data.members[1])).toSet()
@@ -229,11 +232,10 @@ match /soc_chats/{chatId} {
       && request.resource.data.charId in socChat(chatId).members
       && isOwner(request.resource.data.charId)
       && request.resource.data.type == 'text'
-      // этап 6: чёрный список действует только в личке
       && request.resource.data.text is string
       && (request.resource.data.text.size() >= 1 || 'image' in request.resource.data) && request.resource.data.text.size() <= 2000
       && (!('image' in request.resource.data) || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
-      // собеседник не добавил отправителя в чёрный список
+      // чёрный список действует только в личке: собеседник не добавил отправителя в чёрный список
       && (socChat(chatId).type == 'group' || !exists(/databases/$(database)/documents/soc_blocks/$((socChat(chatId).members[0] == request.resource.data.charId
           ? socChat(chatId).members[1] : socChat(chatId).members[0]) + '_' + request.resource.data.charId)))
       && request.resource.data.createdAt == request.time;
@@ -253,11 +255,13 @@ match /soc_reads/{rid} {
 // ---------- ЭТАП 6: группы (складывается с правилами этапа 5) ----------
 
 match /soc_chats/{chatId} {
+  // Группа создаётся только с одним участником (создателем). Остальных добавляют по одному (правило ниже).
   allow create: if isMember()
     && request.resource.data.keys().hasOnly(['type', 'name', 'avatar', 'members', 'memberUids', 'creatorChar', 'admins', 'adminUids', 'lastMessage', 'lastAt', 'createdAt'])
     && request.resource.data.type == 'group'
     && isOwner(request.resource.data.creatorChar)
     && request.resource.data.creatorChar in request.resource.data.members
+    && request.resource.data.members == [request.resource.data.creatorChar]
     && request.resource.data.admins == [request.resource.data.creatorChar]
     && request.auth.uid in request.resource.data.memberUids
     && request.auth.uid in request.resource.data.adminUids
@@ -266,13 +270,15 @@ match /soc_chats/{chatId} {
     && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
     && request.resource.data.createdAt == request.time;
 
-  // админ группы: название, аватарка, состав, админы
+  // админ группы: название, аватарка, админы, УДАЛЕНИЕ участников. Добавлять людей этим правилом нельзя.
   allow update: if isMember() && resource.data.type == 'group'
     && request.auth.uid in resource.data.adminUids
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'members', 'memberUids', 'admins', 'adminUids', 'lastMessage', 'lastAt'])
     && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
     && (request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
-    && request.resource.data.members.size() <= 50;
+    && request.resource.data.members.size() <= 50
+    && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
+    && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).size() == 0;
 
   // выход: убрать можно только себя (кто выходит, записано в lastMessage.charId)
   allow update: if isMember() && resource.data.type == 'group'
@@ -302,7 +308,7 @@ function socNotifOk() {
   return request.resource.data.keys().hasOnly(['forChar', 'type', 'actorChar', 'actorUid', 'postId', 'text', 'read', 'createdAt'])
     && request.resource.data.actorUid == request.auth.uid
     && isOwner(request.resource.data.actorChar)
-    && request.resource.data.type in ['like', 'dislike', 'comment', 'reply', 'repost', 'follow', 'mention']
+    && request.resource.data.type in ['like', 'dislike', 'comment', 'reply', 'repost', 'follow', 'mention', 'dmreq', 'dmok']
     && request.resource.data.text is string && request.resource.data.text.size() <= 200
     && request.resource.data.read == false
     && request.resource.data.createdAt == request.time;
@@ -317,12 +323,68 @@ match /soc_notifs/{uid}/items/{nid} {
     || (isMember() && resource.data.actorUid == request.auth.uid && socNotifOk());
 }
 
-// ---------- ЭТАП 8: редактирование поста автором ----------
+// ---------- ЭТАП 8: редактирование поста автором (текст и спойлер) ----------
 
 match /soc_posts/{postId} {
   allow update: if isMember() && resource.data.ownerUid == request.auth.uid
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'spoiler', 'editedAt'])
     && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && (!('spoiler' in request.resource.data) || request.resource.data.spoiler is bool)
     && (resource.data.isRepost || request.resource.data.text.size() >= 1 || resource.data.images.size() >= 1)
     && request.resource.data.editedAt == request.time;
+}
+
+// ---------- ЭТАП 9: заявки на личный чат ----------
+
+// Заявка принята? (id заявки «от_кому»). Проверяем в обе стороны.
+function socReqOk(a, b) {
+  return exists(/databases/$(database)/documents/soc_dm_requests/$(a + '_' + b))
+    && get(/databases/$(database)/documents/soc_dm_requests/$(a + '_' + b)).data.status == 'accepted';
+}
+function socDmOk(a, b) { return socReqOk(a, b) || socReqOk(b, a); }
+
+match /soc_dm_requests/{rid} {
+  allow get: if isMember() && (resource == null || request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
+  allow list: if isMember() && (request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
+
+  allow create: if isMember()
+    && request.resource.data.keys().hasOnly(['fromChar', 'toChar', 'fromUid', 'toUids', 'status', 'text', 'createdAt'])
+    && request.resource.data.keys().hasAll(['fromChar', 'toChar', 'fromUid', 'toUids', 'status', 'text', 'createdAt'])
+    && request.resource.data.fromUid == request.auth.uid
+    && isOwner(request.resource.data.fromChar)
+    && request.resource.data.fromChar != request.resource.data.toChar
+    && rid == request.resource.data.fromChar + '_' + request.resource.data.toChar
+    && request.resource.data.status == 'pending'
+    && request.resource.data.toUids.toSet() == socOwners(request.resource.data.toChar).toSet()
+    && request.resource.data.text is string && request.resource.data.text.size() <= 200
+    && !exists(/databases/$(database)/documents/soc_blocks/$(request.resource.data.toChar + '_' + request.resource.data.fromChar))
+    && request.resource.data.createdAt == request.time;
+
+  // отвечает только владелец того, кому написали
+  allow update: if isMember() && request.auth.uid in resource.data.toUids
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+    && request.resource.data.status in ['accepted', 'declined'];
+
+  allow delete: if isMember() && (request.auth.uid == resource.data.fromUid || request.auth.uid in resource.data.toUids);
+}
+
+// ---------- ЭТАП 10: добавить в группу ОДНОГО участника, только при взаимной подписке ----------
+
+function socAdded() { return request.resource.data.members[resource.data.members.size()]; }
+function socFollows(a, b) { return exists(/databases/$(database)/documents/soc_follows/$(a + '_' + b)); }
+
+match /soc_chats/{chatId} {
+  allow update: if isMember() && resource.data.type == 'group'
+    && request.auth.uid in resource.data.adminUids
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'lastMessage', 'lastAt'])
+    && request.resource.data.members.size() == resource.data.members.size() + 1
+    && request.resource.data.members.size() <= 50
+    && request.resource.data.members[0:resource.data.members.size()] == resource.data.members
+    && !(socAdded() in resource.data.members)
+    && isOwner(request.resource.data.lastMessage.charId)
+    && request.resource.data.lastMessage.charId in resource.data.members
+    && socFollows(request.resource.data.lastMessage.charId, socAdded())
+    && socFollows(socAdded(), request.resource.data.lastMessage.charId)
+    && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().union(socOwners(socAdded()).toSet())
+    && request.resource.data.lastMessage.text.size() <= 100;
 }

@@ -35,6 +35,17 @@ function imagesGrid(list) {
   return grid;
 }
 
+// Спойлер: тело поста размыто, поверх кнопка. Клик показывает.
+function setSpoiler(box, on) {
+  box.classList.toggle("soc-spoiler", !!on);
+  box.querySelector(":scope > .soc-spoiler-btn")?.remove();
+  if (!on || !box.children.length) return;
+  const b = el("button", "soc-spoiler-btn", "🙈 Спойлер · нажмите, чтобы показать");
+  b.type = "button";
+  b.onclick = () => { box.classList.remove("soc-spoiler"); b.remove(); };
+  box.append(b);
+}
+
 // Оригинал внутри репоста: компактная карточка без кнопок. orig = null → «пост удалён».
 function quoteCard(orig) {
   const q = el("div", "soc-quote");
@@ -59,9 +70,12 @@ function quoteCard(orig) {
   names.append(el("span", "soc-muted soc-post-time", timeAgo(orig.createdAt)));
   head.append(names);
   q.append(head);
-  if (orig.text) q.append(el("p", "soc-post-text", orig.text));
+  const qb = el("div", "soc-post-body");
+  if (orig.text) qb.append(el("p", "soc-post-text", orig.text));
   const g = imagesGrid(orig.images);
-  if (g) q.append(g);
+  if (g) qb.append(g);
+  q.append(qb);
+  setSpoiler(qb, orig.spoiler);
   return q;
 }
 
@@ -111,17 +125,24 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
       ta.rows = 5;
       ta.maxLength = MAX_TEXT;
       ta.value = post.text || "";
+      const spLabel = el("label", "soc-spoiler-check");
+      const spBox = document.createElement("input");
+      spBox.type = "checkbox";
+      spBox.checked = !!post.spoiler;
+      spLabel.append(spBox, " 🙈 Спойлер (размыть пост)");
       const err = el("div", "soc-cm-err");
       const save = el("button", "soc-btn primary", "Сохранить");
       save.type = "button";
       save.onclick = async () => {
         const text = ta.value.trim();
         try {
-          await editPost(post.id, text);
+          await editPost(post.id, text, spBox.checked);
           post.text = text;
-          let p = card.querySelector(":scope > .soc-post-text");
-          if (!p) { p = el("p", "soc-post-text"); head.after(p); }
+          post.spoiler = spBox.checked;
+          let p = bodyBox.querySelector(":scope > .soc-post-text");
+          if (!p) { p = el("p", "soc-post-text"); bodyBox.prepend(p); }
           p.textContent = text;
+          setSpoiler(bodyBox, post.spoiler);
           edited.classList.remove("hidden");
           close();
         } catch (e) {
@@ -129,7 +150,7 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
           err.textContent = !text ? "Пост без картинок не может быть пустым." : "Не сохранилось: " + (e.code || e.message);
         }
       };
-      body.append(ta, err, save);
+      body.append(ta, spLabel, err, save);
     };
     head.append(pen);
   }
@@ -143,12 +164,14 @@ export function postCard(post, { me, char, myReaction = null, original, onDelete
   }
   card.append(head);
 
-  // Текст
-  if (post.text) card.append(el("p", "soc-post-text", post.text));
-
+  // Тело поста (текст + картинки)
+  const bodyBox = el("div", "soc-post-body");
+  if (post.text) bodyBox.append(el("p", "soc-post-text", post.text));
   const grid = imagesGrid(post.images);
-  if (grid) card.append(grid);
-
+  if (grid) bodyBox.append(grid);
+  card.append(bodyBox);
+  setSpoiler(bodyBox, post.spoiler);
+  
   // Репост: внутри карточка оригинала
   if (post.isRepost) {
     card.insertBefore(el("div", "soc-repost-label", "🔁 Репост"), card.children[1] || null);

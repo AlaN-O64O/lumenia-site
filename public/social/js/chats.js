@@ -2,8 +2,9 @@
 import { db } from "../../js/core/firebase.js";
 import {
   collection, doc, getDoc, getDocs, setDoc, writeBatch, onSnapshot,
-  query, where, orderBy, limit, startAfter, serverTimestamp
+  query, where, orderBy, limit, startAfter, serverTimestamp, updateDoc, deleteDoc
 } from "../../js/core/sdk/firestore.js";
+import { notify } from "./notifs.js";
 
 import { charById } from "./characters.js";
 
@@ -50,7 +51,7 @@ export function sendMessage(id, charId, ownerUid, text, image = "") {
 }
 
 // ---- Группы ----
-const uidsOf = (ids) => [...new Set(ids.flatMap((i) => charById(i)?.ownerUids || []))];
+export const uidsOf = (ids) => [...new Set(ids.flatMap((i) => charById(i)?.ownerUids || []))];
 const chatRef = (id) => doc(db, "soc_chats", id);
 const note = (batch, id, charId, ownerUid, text) =>
   batch.set(doc(msgs(id)), { charId, ownerUid, type: "system", text, createdAt: serverTimestamp() });
@@ -60,17 +61,36 @@ export const watchChat = (id, fn, onError) =>
 
 export async function createGroup({ creator, ownerUid, ids, name, avatar }) {
   const ref = doc(collection(db, "soc_chats"));
-  const members = [creator.id, ...ids];
   const text = creator.name + " создал(а) группу";
   await setDoc(ref, {
-    type: "group", name, avatar, members, memberUids: uidsOf(members),
+    type: "group", name, avatar, members: [creator.id], memberUids: uidsOf([creator.id]),
     creatorChar: creator.id, admins: [creator.id], adminUids: uidsOf([creator.id]),
     lastMessage: { text, charId: creator.id }, lastAt: serverTimestamp(), createdAt: serverTimestamp()
   });
   const batch = writeBatch(db);
   note(batch, ref.id, creator.id, ownerUid, text);
   await batch.commit();
-  return ref.id;
+  // остальных добавляем по одному: правила проверяют взаимную подписку каждого
+  const cur = { members: [creator.id], memberUids: uidsOf([creator.id]) };
+  const failed = [];
+  for (const nid of ids) {
+    try { await addMember(ref.id, creator, ownerUid, cur, nid); }
+    catch (e) { console.error(e); failed.push(charById(nid)?.name || "персонаж"); }
+  }
+  return { id: ref.id, failed };
+}
+
+// Добавить ОДНОГО участника. cur = { members, memberUids } (после успеха обновляется)
+export async function addMember(id, actor, ownerUid, cur, newId) {
+  const members = [...cur.members, newId];
+  const memberUids = [...new Set([...cur.memberUids, ...(charById(newId)?.ownerUids || [])])];
+  const text = actor.name + " добавил(а): " + (charById(newId)?.name || "персонаж");
+  const batch = writeBatch(db);
+  batch.update(chatRef(id), { members, memberUids, lastMessage: { text: text.slice(0, 100), charId: actor.id }, lastAt: serverTimestamp() });
+  note(batch, id, actor.id, ownerUid, text);
+  await batch.commit();
+  cur.members = members;
+  cur.memberUids = memberUids;
 }
 
 // Изменение группы + системное сообщение одним пакетом. data: name, avatar, members, admins.
@@ -82,4 +102,40 @@ export function changeGroup(id, charId, ownerUid, data, text) {
   batch.update(chatRef(id), patch);
   note(batch, id, charId, ownerUid, text.slice(0, 2000));
   return batch.commit();
+}
+
+// ---- Заявки на личный чат (soc_dm_requests, id: «от_кому») ----
+const reqRef = (a, b) => doc(db, "soc_dm_requests", a + "_" + b);
+
+// a = мой персонаж, b = собеседник. Состояния: chat | free | accepted | incoming | sent | declined | none
+export async function getDmState(a, b, uid) {
+  if (b.ownerUids.includes(uid)) return { state: "free" };          // оба персонажа мои: заявка не нужна
+  if ((await getDoc(doc(db, "soc_chats", dmId(a.id, b.id)))).exists()) return { state: "chat" };
+  const [mine, theirs] = await Promise.all([getDoc(reqRef(a.id, b.id)), getDoc(reqRef(b.id, a.id))]);
+  const pick = (s) => (s.exists() ? { id: s.id, ...s.data() } : null);
+  const m = pick(mine), t = pick(theirs);
+  if (m?.status === "accepted" || t?.status === "accepted") return { state: "accepted" };
+  if (t?.status === "pending") return { state: "incoming", req: t };
+  if (m) return { state: m.status === "declined" ? "declined" : "sent" };
+  return { state: "none" };
+}
+
+export async function sendRequest(from, to, ownerUid, text, replace = false) {
+  if (replace) await deleteDoc(reqRef(from.id, to.id));
+  await setDoc(reqRef(from.id, to.id), {
+    fromChar: from.id, toChar: to.id, fromUid: ownerUid, toUids: to.ownerUids,
+    status: "pending", text, createdAt: serverTimestamp()
+  });
+  notify("dmreq", from.id, to.id, "", text);
+}
+
+export const watchIncoming = (uid, fn) => onSnapshot(
+  query(collection(db, "soc_dm_requests"), where("toUids", "array-contains", uid)),
+  (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.status === "pending")), fail);
+
+export async function answerRequest(req, accept) {
+  const from = charById(req.fromChar), to = charById(req.toChar);
+  if (!from || !to) throw new Error("Персонаж не найден");
+  await updateDoc(doc(db, "soc_dm_requests", req.id), { status: accept ? "accepted" : "declined" });
+  if (accept) { await openDm(from, to); notify("dmok", to.id, from.id); }
 }

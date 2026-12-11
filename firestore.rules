@@ -317,7 +317,7 @@ service cloud.firestore {
     }
 
     // Новости: читают все вошедшие участники, пишут только админы. Участникам они приходят во «Входящие» (type: 'news').
-    // Поле tg = «отправить в Telegram»: его читает бот-функция (functions/index.js).
+    // Поле tg = «отправить в Telegram»: сайт тогда зовёт Cloudflare Worker (tgPush в js/core/firebase.js).
     match /news/{nid} {
       allow read: if isMember();
       allow create: if isAdmin()

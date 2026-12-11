@@ -45,7 +45,7 @@ button.soc-post-name:hover { text-decoration: underline; }
 .soc-more-wrap { display: flex; justify-content: center; margin: 16px 0; }
 .soc-note { text-align: center; color: var(--muted); padding: 24px 8px; }
 
-/* ---- Кнопки под постом: 👍 👎 💬 🔁 (этап 2) ---- */
+/* ---- Кнопки под постом: 👍 👎 💬 🔁 ---- */
 .soc-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--card-line); }
 .soc-actgroup { display: inline-flex; align-items: center; }
 .soc-act { background: none; border: 0; font-size: 17px; line-height: 1; padding: 6px 8px; border-radius: 8px; cursor: pointer;
@@ -96,7 +96,7 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-modal .soc-more-wrap { margin: 10px 0 0; }
 .soc-modal .soc-note { padding: 14px 8px; }
 
-/* ---- Репосты (этап 3) ---- */
+/* ---- Репосты ---- */
 .soc-repost-label { font-size: 13px; color: var(--muted); margin: -4px 0 8px; }
 .soc-quote { margin-top: 8px; padding: 12px; border: 1px solid var(--card-line); border-radius: var(--radius); background: var(--field); }
 .soc-quote .soc-post-head { margin-bottom: 6px; }
@@ -104,7 +104,7 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-quote .soc-post-text { margin-bottom: 6px; }
 .soc-repost-ta { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; border-radius: var(--radius); resize: vertical; margin-top: 8px; }
 
-/* ---- Профиль (этап 3) ---- */
+/* ---- Профиль ---- */
 .soc-profile { margin-bottom: 14px; }
 .soc-profile-info { min-width: 0; }
 .soc-profile-info h2 { margin: 0 0 4px; overflow-wrap: anywhere; }
@@ -118,7 +118,7 @@ button.soc-actnum:disabled { cursor: default; }
 .soc-modal-body .soc-status:empty { display: none; }
 .soc-modal-body .soc-status { text-align: center; margin-bottom: 6px; }
 
-/* Этап 5: чаты */
+/* ---- Чаты ---- */
 .soc-chat-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .soc-chat-row:hover { background: var(--panel-hover); }
 .soc-chat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

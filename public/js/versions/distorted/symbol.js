@@ -7,4 +7,3 @@ const star = (fill, dx, dy, cls) =>
   `</g>`;
 
 export const SYMBOL_INNER = star("#d4a73a", 2.2, -1.6, "g1") + star("#d81f2f", -2.2, 1.6, "g2") + star("#1a0508", 0, 0, "g0");
-export const symbolSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${SYMBOL_INNER}</svg>`;

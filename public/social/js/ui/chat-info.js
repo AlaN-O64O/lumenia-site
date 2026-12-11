@@ -58,7 +58,7 @@ export function openContact({ other, onChange }) {
   body.append(head, button("soc-btn primary soc-wide", "Открыть профиль персонажа", () => { close(); navigate("profile", { char: other.id }); }));
 
   body.append(el("h3", "soc-sect", "Только для меня"));
-  body.append(el("p", "soc-muted", "Имя и фото ниже видите только вы и только в чатах. Настоящее имя: " + other.name));
+  body.append(el("p", "soc-muted", "Имя и фото ниже видишь только ты и только в чатах. Настоящее имя: " + other.name));
   const input = el("input", "soc-search");
   input.maxLength = 60;
   input.placeholder = other.name;
@@ -202,7 +202,7 @@ export function openGroupInfo({ char, id }) {
     body.append(button("soc-btn danger soc-wide", "Выйти из группы", () => run(async () => {
       const members = g.members.filter((i) => i !== char.id);
       const admins = g.admins.filter((i) => i !== char.id);
-      if (!admins.length && members.length) { err.textContent = "Сначала назначьте другого админа."; return; }
+      if (!admins.length && members.length) { err.textContent = "Сначала назначь другого админа."; return; }
       if (!confirm("Выйти из группы?")) return;
       await api.changeGroup(id, char.id, ctx.me.uid, { members, admins }, char.name + " вышел(а)");
       off();
@@ -247,7 +247,7 @@ function openAddPicker(char, id, g) {
             } catch (e) {
               console.error(e);
               btn.disabled = false;
-              alert(e.code === "permission-denied" ? "Нельзя: возможно, персонаж добавил вас в чёрный список." : "Не получилось: " + (e.message || e.code));
+              alert(e.code === "permission-denied" ? "Нельзя: возможно, персонаж добавил тебя в чёрный список." : "Не получилось: " + (e.message || e.code));
             }
           });
           row.append(el("span", "soc-chat-row"), t, btn);

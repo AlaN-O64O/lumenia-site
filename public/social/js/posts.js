@@ -38,7 +38,7 @@ export async function createPost({ char, ownerUid, text, images, spoiler = false
     text,
     images,
     spoiler: !!spoiler,
-    isRepost: false,              // репосты появятся на этапе 3
+    isRepost: false,              // обычный пост (репосты создаются отдельно, см. ui/repost-modal.js)
     repostOf: "",
     likes: 0, dislikes: 0, comments: 0, reposts: 0,
     createdAt: serverTimestamp()

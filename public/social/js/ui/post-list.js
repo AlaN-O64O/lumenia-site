@@ -19,7 +19,7 @@ export function createPostList(host, { me, char, fetchPage, emptyText, isStale, 
   let loading = false;
 
   function onDelete(post, cardEl) {
-    const q = post.ownerUid === me.uid ? "Удалить этот пост?" : "Удалить пост другого участника (вы админ)?";
+    const q = post.ownerUid === me.uid ? "Удалить этот пост?" : "Удалить пост другого участника (ты админ)?";
     if (!confirm(q)) return;
     deletePost(post)
       .then(() => { cardEl.remove(); if (!list.children.length) note.textContent = emptyText; })

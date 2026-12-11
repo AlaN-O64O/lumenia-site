@@ -47,10 +47,6 @@ export function sendMessage(id, charId, ownerUid, text, image = "") {
 
 export const watchChat = (id, fn, onError) => onSnapshot(chatRef(id), (d) => fn(d.data()), onError);
 
-// Есть ли чёрный список «by добавил who»
-export const watchBlock = (by, who, fn) =>
-  onSnapshot(doc(db, "soc_blocks", by + "_" + who), (d) => fn(d.exists()), fail);
-
 // ---- Личные чаты ----
 // chat | free (оба персонажа мои) | blocked (меня добавили в ЧС) | none (нужна заявка)
 export async function getDmState(a, b, uid) {

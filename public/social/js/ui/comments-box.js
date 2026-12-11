@@ -163,7 +163,7 @@ export function mountComments(box, { post, me, char, onCountChange }) {
       } catch (e) {
         console.error(e);
         err.textContent = e.code === "permission-denied"
-          ? "Нет прав: возможно, автор поста добавил вас в чёрный список."
+          ? "Нет прав: возможно, автор поста добавил тебя в чёрный список."
           : "Не отправилось: " + (e.code || e.message);
         send.disabled = false;
       }

@@ -1,36 +1,57 @@
 # Lumenia — карта проекта
 
-Деплой не изменился: `firebase deploy --only hosting`. Сайт лежит в `public/`, бот — в `functions/`.
+Сайт лежит в `public/`, выкладка: `firebase deploy --only hosting`. Живой адрес: https://lumenia-gods.web.app
+Firebase на бесплатном тарифе **Spark**: серверных функций нет, всё делает браузер.
+Telegram-уведомления идут через Cloudflare Worker (`tgPush` в `js/core/firebase.js`), его код живёт в Cloudflare, не здесь.
 
 ```
-firebase.json, .firebaserc      настройки Firebase (hosting теперь берёт папку public/)
-firestore.rules                 правила базы (деплой правил — как раньше, через консоль или CLI)
-functions/                      Telegram-бот (без изменений)
+CLAUDE.md                       конституция проекта для Claude (что это, где что, правила)
+firebase.json, .firebaserc      настройки Firebase (hosting берёт папку public/)
+firestore.rules                 правила базы (основной сайт + блок соцсети между маркерами SOCIAL RULES)
+social/                         правила соцсети и их сборка (см. docs/social/README.md)
 docs/                           эта документация
 public/                         всё, что видит браузер
-├─ *.html                       публичные страницы на прежних адресах (бот ссылается на admin.html)
-│    index, story, world, gods, god, profile, inbox, admin, 404
+├─ *.html                       публичные страницы: index, story, world, gods, god, profile, inbox, admin, 404
 ├─ edit/                        страницы правки (лор, отношения, доп. сведения, новости, заявка, анкета, версия)
+├─ social/                      соцсеть «Цвитор» (адрес /social/), карта файлов в docs/social/README.md
 ├─ css/
 │    main.css                   точка входа: порядок импортов = порядок каскада, не менять
 │    base/ components/ pages/   обычное оформление
 │    themes/day-night.css       тема день/ночь и обои
-│    versions/                  switch.css (общее), infection.css, fusion.css
+│    versions/                  switch.css (общее для кнопок-версий) + своё оформление версий
 │    effects/chaos.css          Хаос
 └─ js/
      config/character-features.js   ★ РЕЕСТР кнопок-версий и эффектов — править только его
      config/anketa-template.js      заготовка текста анкеты
      versions/engine.js             движок версий (читает реестр)
      versions/theme.js              автотема для новых версий
-     versions/infection/            заражение (описание, кнопка, трещины)
-     versions/fusion/               кнопка-солнце и пламя Слияния
-     effects/chaos.js               дрожащие буквы
+     versions/infection/            Заражение (описание, кнопка, трещины)
+     versions/fusion/               Слияние: кнопка-солнце и пламя
+     versions/shatter/              Дробление: кнопка-кружок с трещинами
+     versions/distorted/            Искажённая форма: символ, кнопка, эффекты
+     effects/chaos.js               Хаос: дрожащие буквы
      core/                          firebase, шапка и вход, тема сайта, уведомления; sdk/ — версия Firebase SDK
-     lib/                           общие помощники: dom, editor (Quill), character-fields, sanitize, cloudinary, fonts
+     lib/                           общие помощники: dom, editor (Quill), character-fields, sanitize, cloudinary, fonts,
+                                    rich-view, human (Людской мир), world-scene (переход между мирами)
      pages/                         скрипт каждой страницы; pages/god/ — страница персонажа по частям
 ```
 
 Страницы в `edit/` имеют `<base href="../">`, поэтому все пути внутри них пишутся так же, как на главных страницах.
-Версия Firebase SDK меняется в трёх файлах `js/core/sdk/*.js` (раньше — в каждой странице).
+Версия Firebase SDK меняется в трёх файлах `js/core/sdk/*.js`.
 
-См. также: `КАК-ДОБАВИТЬ-КНОПКУ.md`, `ЗАРАЖЕНИЕ.md`.
+## Версии персонажей (кнопки в реестре)
+| id | Название | У кого |
+|---|---|---|
+| `infected` | Заражение | у всех, создаёт админ Premium (подробно: `INFECTION.md`) |
+| `fusion` | Слияние | Бог Солнца и Света |
+| `shatter` | Дробление | Эвриэль |
+| `distorted` | Искажённая форма | Пьер (включена всегда, вернуться к обычной нельзя) |
+| `chaos` | Хаос (эффект без кнопки) | один персонаж |
+
+## Правила базы
+- Правила соцсети правятся в `social/firestore.social.rules`, потом `node social/build-rules.mjs` собирает
+  полный файл `social/_combined.rules` — его вставляют в консоль Firebase → Firestore → Правила.
+- ⚠️ Следить, чтобы `firestore.rules` совпадал с тем, что выложено в консоли.
+
+См. также: `HELP-WITH-NEW-BUTTON.md` (как добавить версию), `INFECTION.md` (Заражение), `HISTORY.md` (старая история правок),
+`REFACTOR-PLAN.md` (план наведения порядка), `social/` (соцсеть).

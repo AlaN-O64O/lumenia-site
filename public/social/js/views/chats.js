@@ -23,7 +23,7 @@ const ICON = {
 const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
 const roundBtn = (cls, icon, title, onclick) => { const b = el("button", "soc-round " + cls); b.type = "button"; b.title = title; b.innerHTML = icon; b.onclick = onclick; return b; };
 const openWith = (id) => navigate("chats", { with: id, me: currentChar().id });
-const errText = (e) => e.code === "permission-denied" ? "нет прав (возможно, вас добавили в чёрный список)" : (e.code || e.message);
+const errText = (e) => e.code === "permission-denied" ? "нет прав (возможно, тебя добавили в чёрный список)" : (e.code || e.message);
 
 // Возвращает функцию «отписаться», роутер вызовет её при уходе из раздела
 export function renderChats(host, { params, isStale }) {
@@ -78,7 +78,7 @@ function renderList(host, char) {
     const at = (c) => c.lastAt?.toMillis() ?? Date.now();
     const mine = chats.filter((c) => c.members.includes(char.id) && !isReq(c)).sort((a, b) => at(b) - at(a));
     list.textContent = "";
-    if (!mine.length) list.append(el("p", "soc-muted", "Чатов пока нет. Нажмите «+ Новый чат»: новому собеседнику сначала уйдёт заявка."));
+    if (!mine.length) list.append(el("p", "soc-muted", "Чатов пока нет. Нажми «+ Новый чат»: новому собеседнику сначала уйдёт заявка."));
     mine.forEach((c) => {
       const group = c.type === "group";
       const otherId = group ? null : c.members.find((m) => m !== char.id);
@@ -88,7 +88,7 @@ function renderList(host, char) {
       const state = c.state || "active";
       let sub = (c.lastMessage && c.lastMessage.text) || "Сообщений пока нет";
       if (!group && state === "pending") sub = "Заявка отправлена";
-      if (!group && state === "declined") sub = c.initiator === char.id ? "Заявка отклонена" : "Вы отклонили заявку";
+      if (!group && state === "declined") sub = c.initiator === char.id ? "Заявка отклонена" : "Заявка отклонена";
       text.append(el("b", "", other.name), el("span", "soc-muted", sub));
       row.append(group ? avatarEl(other) : avatarOnline(other), text, el("span", "soc-muted", c.lastAt ? timeAgo(c.lastAt) : ""));
       const from = c.lastMessage && c.lastMessage.charId;
@@ -141,7 +141,7 @@ function renderDm(host, char, otherId, isStale) {
     card.textContent = "";
     card.append(avatarOnline(o, true), el("h2", "", o.name));
     if (st === "blocked") {
-      card.append(el("p", "soc-muted", "Этот персонаж добавил вас в чёрный список, написать ему нельзя."));
+      card.append(el("p", "soc-muted", "Этот персонаж добавил тебя в чёрный список, написать ему нельзя."));
       return;
     }
     card.append(el("p", "soc-muted", "Чтобы написать этому персонажу, сначала нужно отправить заявку на чат. Её увидит владелец персонажа."));
@@ -254,14 +254,14 @@ function renderChat(host, char, { groupId, other, create }, isStale) {
       if (st === "pending") {
         writable = false;
         if (mine) notice.append(el("span", "soc-muted", "Заявка отправлена. Писать можно после того, как " + name + " её примет."));
-        else notice.append(el("span", "", name + " хочет написать вам."),
+        else notice.append(el("span", "", name + " хочет написать тебе."),
           button("soc-btn primary", "Принять", () => run(() => api.answerDm({ id: chatId, initiator: info.initiator }, char, true))),
           button("soc-btn", "Отклонить", () => run(() => api.answerDm({ id: chatId, initiator: info.initiator }, char, false))));
       } else if (st === "declined") {
         writable = false;
         if (mine) notice.append(el("span", "soc-muted", "Заявку отклонили."),
           button("soc-btn primary", "Отправить снова", () => run(() => api.reRequest(chatId, char, other))));
-        else notice.append(el("span", "soc-muted", "Вы отклонили заявку."),
+        else notice.append(el("span", "soc-muted", "Заявка отклонена."),
           button("soc-btn primary", "Принять", () => run(() => api.answerDm({ id: chatId, initiator: info.initiator }, char, true))));
       }
     }
@@ -282,7 +282,7 @@ function renderChat(host, char, { groupId, other, create }, isStale) {
   function onInfoError() {
     ready = false;
     box.textContent = "";
-    err.textContent = dm ? "Чат недоступен." : "Вы больше не участник этого чата.";
+    err.textContent = dm ? "Чат недоступен." : "Ты больше не участник этого чата.";
     syncInput();
   }
 

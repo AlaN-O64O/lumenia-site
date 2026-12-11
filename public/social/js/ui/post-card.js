@@ -1,5 +1,5 @@
 // Карточка одного поста. Весь текст выводится через textContent (безопасно от вставки HTML).
-// Кнопки: 👍 👎 💬 (этап 2) и 🔁 репост (этап 3). У репоста внутри показывается карточка оригинала.
+// Кнопки: 👍 👎 💬 и 🔁 репост. У репоста внутри показывается карточка оригинала.
 import { el, fmt } from "../../../js/lib/dom.js";
 import { charById } from "../characters.js";
 import { navigate } from "../router.js";
@@ -40,7 +40,7 @@ function setSpoiler(box, on) {
   box.classList.toggle("soc-spoiler", !!on);
   box.querySelector(":scope > .soc-spoiler-btn")?.remove();
   if (!on || !box.children.length) return;
-  const b = el("button", "soc-spoiler-btn", "🙈 Спойлер · нажмите, чтобы показать");
+  const b = el("button", "soc-spoiler-btn", "🙈 Спойлер · нажми, чтобы показать");
   b.type = "button";
   b.onclick = () => { box.classList.remove("soc-spoiler"); b.remove(); };
   box.append(b);

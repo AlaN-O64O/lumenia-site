@@ -43,7 +43,7 @@ export function renderFeed(host, { isStale }) {
         return fetchFollowingPage(ids, after);
       },
       getHidden: () => char ? (hidden ||= blockedIds(char.id)) : Promise.resolve(new Set()),
-      emptyText: subs ? "Здесь пока пусто. Подпишитесь на кого-нибудь в его профиле." : "Постов пока нет. Напишите первый!",
+      emptyText: subs ? "Здесь пока пусто. Подпишись на кого-нибудь в его профиле." : "Постов пока нет. Напиши первый!",
       canPrepend: () => !subs
     });
   }
@@ -63,7 +63,7 @@ export function renderFeed(host, { isStale }) {
     buildComposer(composerBox, char, (post) => { if (tab === "subs") show("all"); else pl.prepend(post); });
   } else {
     const c = el("div", "soc-card");
-    c.append(el("p", "soc-muted", "У вас пока нет персонажей, писать посты не от кого. Читать ленту можно."));
+    c.append(el("p", "soc-muted", "У тебя пока нет персонажей, писать посты не от кого. Читать ленту можно."));
     composerBox.append(c);
   }
 }

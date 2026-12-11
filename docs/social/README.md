@@ -1,6 +1,6 @@
 # Lumenia Social: карта файлов
 
-План и этапы: `SOCIAL-PLAN.md`. Соцсеть живёт в `public/social/` (адрес `/social/`) и не трогает файлы основного сайта
+История разработки по этапам: `SOCIAL-PLAN.md` (всё сделано). Соцсеть живёт в `public/social/` (адрес `/social/`) и не трогает файлы основного сайта
 (кроме одной строки `import "./social-link.js";` в `core/header.js` и самого файла `core/social-link.js`: плашка-ссылка).
 
 ```
@@ -14,14 +14,16 @@ public/social/
    ├─ characters.js        список персонажей (кеш 5 минут), мои / все / по id
    ├─ state.js             текущий персонаж (запоминается, проверяется), ctx.me
    ├─ router.js            адрес ?view=feed|chats|profile&char=ID
-   ├─ posts.js             посты в Firestore (soc_posts): страница ленты, создать, удалить
-├─ reactions.js         лайки/дизлайки (soc_reactions): поставить/сменить/снять, мои реакции, список лайкнувших
-├─ profiles.js          профили (soc_profiles): своя аватарка и описание, числа для шапки профиля
-├─ comments.js          комментарии (soc_comments): страница, написать, удалить (с ответами)
+   ├─ posts.js             посты в Firestore (soc_posts): страница ленты, создать, править, удалить
+   ├─ reactions.js         лайки/дизлайки (soc_reactions): поставить/сменить/снять, мои реакции, список лайкнувших
+   ├─ profiles.js          профили (soc_profiles): своя аватарка и описание, числа для шапки профиля
+   ├─ comments.js          комментарии (soc_comments): страница, написать, удалить (с ответами)
    ├─ relations.js         подписки (soc_follows) и чёрный список (soc_blocks)
-   ├─ chats.js             личные сообщения (soc_chats, messages, soc_reads)
-   ├─ ui/group-modal.js    создание и настройки группы
+   ├─ chats.js             личные и групповые чаты (soc_chats, messages, soc_reads, soc_invites)
+   ├─ aliases.js           свои имена и фото для собеседников, видны только тебе (soc_aliases)
+   ├─ presence.js          «был в сети» (soc_presence)
    ├─ notifs.js            уведомления (soc_notifs), экран в views/notifs.js
+   ├─ ui/chat-info.js      окна чатов: собеседник, профиль группы, создание группы, просмотр фото
    ├─ ui/avatar.js         аватарка или буква
    ├─ ui/sidebar.js        левое меню с поиском
    ├─ ui/post-card.js      карточка поста + кнопки 👍 👎 💬 🔁
@@ -32,9 +34,9 @@ public/social/
    ├─ ui/profile-editor.js окно «Изменить аватарку и описание»
    ├─ ui/modal.js          простое всплывающее окно
    ├─ ui/time.js           «5 мин назад»
-   └─ views/               feed.js (этапы 1–3), profile.js (этап 3), chats.js (этап 5)
+   └─ views/               экраны: feed.js (лента), profile.js (профиль), chats.js (чаты), notifs.js (уведомления)
 social/
 ├─ firestore.social.rules  блок правил соцсети (вставляется между маркерами в firestore.rules)
 ├─ build-rules.mjs         склейка правил: node social/build-rules.mjs → social/_combined.rules
-└─ .gitignore              скрывает _combined.rules
+└─ .gitignore              когда-то скрывал _combined.rules; сейчас этот файл хранится в git — это актуальные правила целиком
 ```

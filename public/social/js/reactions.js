@@ -32,7 +32,7 @@ export async function setReaction({ post, char, ownerUid, prev, next }) {
   } else if (!prev) {
     batch.set(ref, {
       postId: post.id, charId: char.id, ownerUid,
-      postCharId: post.charId,        // чей это пост (пригодится для уведомлений на этапе 7)
+      postCharId: post.charId,        // чей это пост (нужно для уведомлений)
       type: next, createdAt: serverTimestamp()
     });
   } else {

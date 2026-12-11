@@ -4,7 +4,7 @@
 // Используются уже существующие функции: isMember(), isAdmin(), isOwner(charId), myNick().
 // Все коллекции соцсети начинаются с soc_, свои функции с socXxx.
 
-// ---------- ЭТАП 1: посты ----------
+// ---------- посты ----------
 
 // Картинка номер i в списке: либо её нет, либо это ссылка на Cloudinary (как на основном сайте)
 function socImg(list, i) {
@@ -50,7 +50,7 @@ match /soc_posts/{postId} {
 }
 
 
-// ---------- ЭТАП 2: реакции и комментарии ----------
+// ---------- реакции и комментарии ----------
 
 // Счётчик поста (лайки, дизлайки, репосты): целое число, не меньше 0, за раз меняется не больше чем на 1
 function socStep(f) {
@@ -142,7 +142,7 @@ match /soc_comments/{cid} {
 }
 
 
-// ---------- ЭТАП 3: профиль персонажа ----------
+// ---------- профиль персонажа ----------
 
 // Документ называется так же, как персонаж (soc_profiles/{charId}). Аватарка здесь своя, только для соцсети.
 // Создавать и менять может владелец персонажа; читают все участники.
@@ -159,7 +159,7 @@ match /soc_profiles/{charId} {
     && request.resource.data.updatedAt == request.time;
 }
 
-// ---------- ЭТАП 4: подписки и чёрный список ----------
+// ---------- подписки и чёрный список ----------
 
 match /soc_follows/{fid} {
   allow read: if isMember();
@@ -188,7 +188,7 @@ match /soc_blocks/{bid} {
   allow delete: if isMember() && (isAdmin() || isOwner(resource.data.blockerChar));
 }
 
-// ---------- ЭТАП 7: уведомления ----------
+// ---------- уведомления ----------
 
 function socNotifOk() {
   return request.resource.data.keys().hasOnly(['forChar', 'type', 'actorChar', 'actorUid', 'postId', 'text', 'read', 'createdAt'])
@@ -209,7 +209,7 @@ match /soc_notifs/{uid}/items/{nid} {
     || (isMember() && resource.data.actorUid == request.auth.uid && socNotifOk());
 }
 
-// ---------- ЭТАП 8: редактирование поста автором (текст и спойлер) ----------
+// ---------- редактирование поста автором (текст и спойлер) ----------
 
 match /soc_posts/{postId} {
   allow update: if isMember() && resource.data.ownerUid == request.auth.uid

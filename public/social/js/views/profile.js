@@ -1,6 +1,6 @@
 // Профиль персонажа: шапка (аватарка, имя, титул, описание, числа) и две вкладки: «Репосты» (слева) и «Посты» (справа).
 // Открывается по ?view=profile&char=ID, без char показывает текущего персонажа.
-// Подписки, чёрный список и кнопка «Написать» появятся на этапах 4 и 5.
+// В шапке: подписка, чёрный список и кнопка «Написать».
 import { el } from "../../../js/lib/dom.js";
 import { charById } from "../characters.js";
 import { ctx, currentChar, mineChars } from "../state.js";
@@ -20,7 +20,7 @@ export function renderProfile(host, { params, isStale }) {
     card.append(el("h2", "", "Профиль"));
     card.append(el("p", "soc-muted", params.char
       ? "Такой персонаж не найден (возможно, он в архиве)."
-      : "У вас пока нет персонажей."));
+      : "У тебя пока нет персонажей."));
     host.append(card);
     return;
   }
@@ -117,7 +117,7 @@ export function renderProfile(host, { params, isStale }) {
       fBtn.disabled = bBtn.disabled = true;
       try { await fn(); } catch (e) {
         console.error(e);
-        alert(e.code === "permission-denied" ? "Не получилось: возможно, этот персонаж добавил вас в чёрный список." : "Ошибка: " + (e.code || e.message));
+        alert(e.code === "permission-denied" ? "Не получилось: возможно, этот персонаж добавил тебя в чёрный список." : "Ошибка: " + (e.code || e.message));
       }
       draw();
       drawCounts();

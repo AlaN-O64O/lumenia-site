@@ -74,7 +74,7 @@ if (!me.isAdmin) {
           const writes = [
             [newsRef, {
               title, html, image,
-              tg: $("tg").checked,          // бот-функция отправит в Telegram, только если true
+              tg: $("tg").checked,          // если true — ниже tgPush отправит новость в Telegram через воркер
               author: me.nick,
               authorUid: me.user.uid,
               createdAt: serverTimestamp()

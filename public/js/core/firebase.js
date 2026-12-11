@@ -26,6 +26,14 @@ export async function tgPush(kind, id) {
   } catch (e) { console.warn("Telegram:", e); }
 }
 
+// Действия админа через воркер (у него сервисный ключ): "deleteUser" (id = uid) и "cleanupGuests".
+// Возвращает ответ воркера: "ok", "ok:<сколько удалено>" или текст ошибки.
+export async function adminAction(kind, id = "") {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(TG_WORKER, { method: "POST", body: JSON.stringify({ kind, id, token }) });
+  return r.text();
+}
+
 // Сообщение в поддержку (воркер перешлёт его боту → тебе в личку)
 export async function sendSupport(text) {
   const token = await auth.currentUser.getIdToken();

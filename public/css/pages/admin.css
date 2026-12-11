@@ -15,6 +15,7 @@ select {
 .user-row .u-login { color: var(--muted); font-size: 13px; }
 .user-row .u-role { color: var(--accent); font-size: 14px; }
 .user-row .u-date { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.user-row button.danger { color: #ff7b7b; border-color: #ff7b7b; }
 .user-row.guest-row { box-shadow: inset 0 0 0 1px var(--accent); }   /* гость ждёт принятия */
 
 /* ===== ВЛАДЕЛЬЦЫ ПЕРСОНАЖА ===== */

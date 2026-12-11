@@ -16,6 +16,7 @@
 - **Quill** — редактор текста анкет (`lib/editor.js`).
 - **Telegram**: работает **Cloudflare Worker** (`tgPush` в `core/firebase.js`). Копия его кода — `worker/telegram-worker.js`;
   выкладывается вручную в Cloudflare (автор вставляет код сам), `firebase deploy` его не трогает.
+  Воркер ещё и удаляет аккаунты (сервисный ключ `FIREBASE_SA` в секретах Cloudflare, расписание Cron) — `worker/README.md`.
   Тариф Firebase — **Spark**, платного (Blaze) не будет: никаких Cloud Functions. Старый бот на Functions удалён.
 
 ## Стиль текстов на сайте

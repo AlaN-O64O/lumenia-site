@@ -1,6 +1,6 @@
 // Страница admin.html
 import { userReady, ROLE_LABEL } from "../core/header.js";
-import { db, auth, firebaseConfig } from "../core/firebase.js";
+import { db, auth, firebaseConfig, adminAction } from "../core/firebase.js";
 import { requestView, pushNotice, adminUids } from "../core/notify.js";
 import { initializeApp, getApps } from "../core/sdk/app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
@@ -296,6 +296,47 @@ if (!me.isAdmin) {
     }
   }
 
+  // Удаление аккаунта целиком делает воркер (у сайта нет прав удалять чужие аккаунты входа).
+  // Персонажи, где он единственный владелец, уходят в архив.
+  async function deleteUser(u, btn) {
+    const name = u.nick || "?";
+    if (u.role === "guest") {
+      if (!confirm("Удалить гостевой аккаунт «" + name + "»?")) return;
+    } else {
+      const typed = prompt("Удалить аккаунт игрока «" + name + "» навсегда?\n" +
+        "Его персонажи (где он единственный владелец) уйдут в архив.\n\nДля подтверждения впиши ник:");
+      if (typed === null) return;
+      if (typed.trim() !== name) { alert("Ник не совпал — ничего не удалено."); return; }
+    }
+    btn.disabled = true;
+    btn.textContent = "Удаляю…";
+    try {
+      const answer = await adminAction("deleteUser", u.id);
+      if (answer !== "ok") throw new Error(answer);
+      await loadUsers();
+    } catch (e) {
+      alert("Не удалось удалить: " + e.message);
+      btn.disabled = false;
+      btn.textContent = "Удалить";
+    }
+  }
+
+  $("cleanupBtn").onclick = async () => {
+    const msg = $("cleanupMsg");
+    $("cleanupBtn").disabled = true;
+    msg.textContent = "Проверяю…";
+    try {
+      const answer = await adminAction("cleanupGuests");
+      if (!answer.startsWith("ok:")) throw new Error(answer);
+      const n = Number(answer.slice(3));
+      msg.textContent = n ? "Удалено гостей: " + n : "Удалять некого.";
+      if (n) await loadUsers();
+    } catch (e) {
+      msg.textContent = "Не вышло: " + e.message;
+    }
+    $("cleanupBtn").disabled = false;
+  };
+
   // Гостевой аккаунт → полноценный игрок: роль player и публичная мини-карточка (profiles).
   // Ник остаётся логином, игрок сам сменит его и поставит аватарку в профиле.
   async function acceptGuest(u) {
@@ -414,6 +455,15 @@ if (!me.isAdmin) {
       }
 
       row.append(ava, main, role, date, ren);
+      // Удалить можно гостя или игрока (админов — нет), себя — нет
+      if ((u.role === "guest" || !u.role || u.role === "player") && u.id !== me.user.uid) {
+        const del = document.createElement("button");
+        del.className = "ghost small danger";
+        del.style.marginTop = "0";
+        del.textContent = "Удалить";
+        del.onclick = (e) => { e.preventDefault(); e.stopPropagation(); deleteUser(u, del); };
+        row.append(del);
+      }
       list.append(row);
     }
   }

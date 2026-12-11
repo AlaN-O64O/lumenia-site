@@ -67,3 +67,6 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Сервисный ключ Firebase (полный доступ к проекту) — никогда в репозиторий
+*-firebase-adminsdk-*.json

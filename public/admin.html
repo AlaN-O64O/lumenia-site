@@ -89,6 +89,11 @@
         <button id="copyCreds" class="ghost small hidden" type="button">Скопировать данные для входа</button>
 
         <h2 id="listTitle" style="margin-top:28px">Аккаунты</h2>
+        <p class="muted">Гости, которые 5 дней не подают анкету (или после отказа 5 дней молчат), удаляются сами раз в сутки.</p>
+        <div class="toolbar">
+          <button id="cleanupBtn" class="ghost small" type="button">Удалить старых гостей сейчас</button>
+          <span id="cleanupMsg" class="muted"></span>
+        </div>
         <div id="userList" class="god-list"></div>
       </section>
     </div>

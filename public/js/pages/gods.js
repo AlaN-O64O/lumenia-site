@@ -268,7 +268,8 @@ async function showGuestRequest() {
   if (r.status === "rejected") {
     link.textContent = "Подать анкету заново";
     note.textContent = "Анкета «" + (r.charName || "") + "» отклонена" +
-      (r.adminComment ? ": " + r.adminComment : ".");
+      (r.adminComment ? ": " + r.adminComment : ".") +
+      " Если 5 дней не подавать заново, гостевой аккаунт удалится сам.";
   } else {
     link.classList.add("hidden");
     note.textContent = r.status === "pending"

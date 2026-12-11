@@ -4,7 +4,7 @@
 import { db } from "../../core/firebase.js";
 import { pushNotice } from "../../core/notify.js";
 import { collection, doc, getDoc, getDocs, writeBatch, serverTimestamp } from "../../core/sdk/firestore.js";
-import { $, el, fmt, avatarCircle } from "../../lib/dom.js";
+import { $, el, fmt, userAvatar } from "../../lib/dom.js";
 import { state } from "./state.js";
 
 const MAX = 1000;     // длина комментария
@@ -26,7 +26,7 @@ async function profileOf(uid) {
 export async function initComments() {
   const { me, id: charId, c: ch } = state;
   const box = $("comments");
-  const myUid = me.user ? me.user.uid : null;
+  const myUid = me.isMember ? me.user.uid : null;   // гости комментировать не могут
   const isOwner = !!myUid && (ch.ownerUids || []).includes(myUid);
   const col = collection(db, "characters", charId, "comments");
   const time = (c) => (c.createdAt ? c.createdAt.toMillis() : 0);
@@ -159,7 +159,7 @@ export async function initComments() {
     }
 
     body.append(head, text, acts, slot);
-    node.append(avatarCircle(p.avatar, c.author, "cm-ava", p.role), body);
+    node.append(userAvatar(p.avatar, c.author, "cm-ava", p.role), body);
     return node;
   }
 
@@ -167,7 +167,9 @@ export async function initComments() {
     box.innerHTML = "";
     box.append(el("h2", "cm-title", "Комментарии" + (all.length ? " · " + all.length : "")));
     if (myUid) box.append(makeForm({ placeholder: "Оставь комментарий о персонаже…" }));
-    else box.append(el("p", "muted", "Войди в аккаунт, чтобы оставить комментарий."));
+    else box.append(el("p", "muted", me.isGuest
+      ? "Комментарии откроются, когда аккаунт станет полноценным."
+      : "Войди в аккаунт, чтобы оставить комментарий."));
 
     const top = all.filter((c) => !c.parentId).sort((a, b) => time(b) - time(a));   // новые сверху
     if (!top.length) { box.append(el("p", "muted", "Комментариев пока нет. Будь первым!")); return; }

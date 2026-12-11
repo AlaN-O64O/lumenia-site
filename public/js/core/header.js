@@ -1,17 +1,20 @@
 import { auth, db } from "./firebase.js";
 import { signInWithEmailAndPassword, onAuthStateChanged } from "./sdk/auth.js";
 import { doc, getDoc, collection, query, where, orderBy, limit, getDocs, onSnapshot } from "./sdk/firestore.js";
-import { addRoleBadge } from "../lib/dom.js";
+import { addRoleBadge, fillAvatar } from "../lib/dom.js";
 import "./social-link.js";
 
 const $ = (id) => document.getElementById(id);
 
 // Страницы могут дождаться, кто вошёл: const me = await userReady;
-// me = { user, nick, role, isAdmin, isPremium, avatar, bio }
-//   role: "player" | "admin" | "admin_premium"
+// me = { user, nick, role, isAdmin, isPremium, isGuest, isMember, avatar, bio }
+//   role: "guest" | "player" | "admin" | "admin_premium"
+//   isGuest   — гостевой аккаунт (сам вступил через join.html): может только подать одну анкету и сменить свой ТГ.
+//               Игроком его делает админ кнопкой в админ-панели.
+//   isMember  — вошёл и не гость (участник, админ или Premium)
 //   isAdmin   — админ ИЛИ админ-премиум (может всё, что обычный админ)
 //   isPremium — только админ-премиум (создаёт и правит версии персонажей: заражение, Слияние и т.д.)
-export const ROLE_LABEL = { player: "Участник", admin: "Админ", admin_premium: "Админ Premium" };
+export const ROLE_LABEL = { guest: "Гость", player: "Участник", admin: "Админ", admin_premium: "Админ Premium" };
 export const isAdminRole = (r) => r === "admin" || r === "admin_premium";
 let resolveReady;
 export const userReady = new Promise((r) => (resolveReady = r));
@@ -52,10 +55,11 @@ document.body.insertAdjacentHTML("beforeend", `
   <div id="loginModal" class="modal hidden">
     <div class="modal-box">
       <h2>Вход</h2>
-      <input id="nick" placeholder="Ник" autocomplete="username">
+      <input id="nick" placeholder="Логин" autocomplete="username">
       <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password">
       <button id="loginBtn">Войти</button>
       <div id="error"></div>
+      <p class="muted join-hint">Нет аккаунта? <a href="join.html">Вступить в ролевую</a></p>
       <button id="closeLogin" class="ghost">Закрыть</button>
     </div>
   </div>
@@ -74,15 +78,9 @@ function drawAvatar(nick, avatar, role) {
   const link = $("avatarLink");
   link.textContent = "";
   link.classList.remove("has-role");
-  if (avatar) {
-    const img = document.createElement("img");
-    img.src = avatar;
-    img.alt = "";
-    link.append(img);
-  } else {
-    link.textContent = (nick || "?")[0].toUpperCase();
-  }
+  fillAvatar(link, avatar, nick);
   addRoleBadge(link, role);
+  link.title = role === "guest" ? "Профиль (гость)" : "Профиль";
   link.classList.remove("hidden");
   $("bell").classList.remove("hidden");
   $("openLogin").classList.add("hidden");
@@ -110,7 +108,7 @@ async function login() {
     $("loginModal").classList.add("hidden");
     $("pass").value = "";
   } catch (e) {
-    $("error").textContent = "Неверный ник или пароль";
+    $("error").textContent = "Неверный логин или пароль";
   }
 }
 $("loginBtn").onclick = login;
@@ -136,10 +134,15 @@ function watchBell(uid) {
   );
 }
 
+// Страница вступления (join.js) сама создаёт аккаунт и сама переходит дальше:
+// пока она пишет документы в базу, перезагружать страницу нельзя.
+let holdReload = false;
+export function holdReloadOnLogin() { holdReload = true; }
+
 // Кто сейчас вошёл
 let firstCall = true;
 onAuthStateChanged(auth, async (user) => {
-  let info = { user: null, nick: null, role: null, isAdmin: false, isPremium: false, avatar: "", bio: "" };
+  let info = { user: null, nick: null, role: null, isAdmin: false, isPremium: false, isGuest: false, isMember: false, avatar: "", bio: "" };
   if (user) {
     const snap = await getDoc(doc(db, "users", user.uid));
     const d = snap.exists() ? snap.data() : {};
@@ -149,6 +152,8 @@ onAuthStateChanged(auth, async (user) => {
       role: d.role || "player",
       isAdmin: isAdminRole(d.role),
       isPremium: d.role === "admin_premium",
+      isGuest: d.role === "guest",
+      isMember: snap.exists() && d.role !== "guest",
       avatar: d.avatar || "",
       bio: d.bio || ""
     };
@@ -173,7 +178,7 @@ onAuthStateChanged(auth, async (user) => {
   if (firstCall) {
     firstCall = false;
     resolveReady(info);      // первая загрузка страницы
-  } else {
+  } else if (!holdReload) {
     location.reload();       // вошли или вышли: обновляем страницу
   }
 });

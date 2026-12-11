@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вступить — Lumenia</title>
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container join-box">
+    <h1>Вступить в Lumenia</h1>
+    <p id="msg" class="hidden"></p>
+
+    <div id="joinForm" class="hidden">
+      <p class="muted">
+        Здесь создаётся <b>гостевой аккаунт</b>. С ним можно предложить одного персонажа — Бога.
+        Админы прочитают анкету, напишут тебе в Telegram и, когда всё будет готово, сделают аккаунт полноценным:
+        тогда откроются ник, аватарка, Цвитор и всё остальное.
+      </p>
+      <div class="form-field">
+        <label>Логин (латиница, цифры, точка, дефис, подчёркивание; 3–20 символов)</label>
+        <input id="jLogin" maxlength="20" autocomplete="username" placeholder="например, star_walker">
+      </div>
+      <div class="form-field">
+        <label>Пароль (не короче 8 символов)</label>
+        <input id="jPass1" type="password" autocomplete="new-password">
+      </div>
+      <div class="form-field">
+        <label>Повтори пароль</label>
+        <input id="jPass2" type="password" autocomplete="new-password">
+      </div>
+      <div class="form-field">
+        <label>Telegram (обязательно: так админы смогут тебе написать)</label>
+        <input id="jTg" maxlength="60" autocomplete="off" placeholder="@username или ссылка t.me/…">
+      </div>
+      <div class="toolbar">
+        <button id="joinBtn">Создать гостевой аккаунт</button>
+      </div>
+      <div id="joinStatus" class="muted"></div>
+      <p class="muted small-note">Логин и пароль запомни: по ним ты будешь входить на сайт.</p>
+    </div>
+  </main>
+
+  <script type="module" src="js/pages/join.js"></script>
+</body>
+</html>

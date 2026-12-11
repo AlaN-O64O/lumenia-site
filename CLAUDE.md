@@ -14,7 +14,8 @@
   Живой сайт: https://lumenia-gods.web.app
 - **Cloudinary** — картинки (`public/js/lib/cloudinary.js`).
 - **Quill** — редактор текста анкет (`lib/editor.js`).
-- **Telegram**: работает **Cloudflare Worker** (`tgPush` в `core/firebase.js`). Код воркера в этом репозитории не лежит.
+- **Telegram**: работает **Cloudflare Worker** (`tgPush` в `core/firebase.js`). Копия его кода — `worker/telegram-worker.js`;
+  выкладывается вручную в Cloudflare (автор вставляет код сам), `firebase deploy` его не трогает.
   Тариф Firebase — **Spark**, платного (Blaze) не будет: никаких Cloud Functions. Старый бот на Functions удалён.
 
 ## Стиль текстов на сайте
@@ -38,7 +39,10 @@
 - `docs/HISTORY.md` — история правок (пути там старые, до рефакторинга).
 
 ## Роли
-`player`, `admin`, `admin_premium`. В коде: `me.isAdmin` (админ или Premium), `me.isPremium` (`core/header.js`).
+`guest`, `player`, `admin`, `admin_premium`. В коде: `me.isAdmin` (админ или Premium), `me.isPremium`,
+`me.isGuest`, `me.isMember` (вошёл и не гость) — `core/header.js`.
+Гость сам вступает через `join.html`, подаёт одну анкету (`requests/guest_<uid>`); игроком его делает админ
+кнопкой в админ-панели. Подробно — `docs/README.md`, раздел «Гости». Для «может ли участвовать» проверять `me.isMember`, а не `me.user`.
 
 ## Важные правила кода
 - Текст пользователей выводить **только** через `textContent` или `sanitize` — никогда `innerHTML` с пользовательскими данными.

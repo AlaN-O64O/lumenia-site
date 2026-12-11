@@ -2,7 +2,7 @@
 // Версии (заражение, Слияние…) берутся из реестра через versions/engine.js.
 import { userReady } from "../core/header.js";
 import { db } from "../core/firebase.js";
-import { collection, query, where, getDocs } from "../core/sdk/firestore.js";
+import { collection, query, where, getDocs, doc, getDoc } from "../core/sdk/firestore.js";
 import { $, el, sleep } from "../lib/dom.js";
 import {
   hasVersion, versionsOf, dataOf, versionOf, createVersionSwitch, setThemeClass, decorRow, swapView, forcedOf
@@ -252,6 +252,29 @@ if (me.isAdmin) {
   };
 } else if (me.user) {
   $("memberBar").classList.remove("hidden");
+  if (me.isGuest) showGuestRequest();
+}
+
+// Гость: одна заявка (requests/guest_<uid>). Показываем, что с ней, вместо лишней кнопки.
+async function showGuestRequest() {
+  const note = $("guestNote"), link = $("proposeLink");
+  let r = null;
+  try {
+    const s = await getDoc(doc(db, "requests", "guest_" + me.user.uid));
+    if (s.exists()) r = s.data();
+  } catch (e) { console.warn("Заявка гостя:", e); }
+  if (!r) return;                                   // заявки нет — кнопка «Предложить» как есть
+  note.classList.remove("hidden");
+  if (r.status === "rejected") {
+    link.textContent = "Подать анкету заново";
+    note.textContent = "Анкета «" + (r.charName || "") + "» отклонена" +
+      (r.adminComment ? ": " + r.adminComment : ".");
+  } else {
+    link.classList.add("hidden");
+    note.textContent = r.status === "pending"
+      ? "Анкета «" + (r.charName || "") + "» на проверке. Админы напишут тебе в Telegram."
+      : "Анкета «" + (r.charName || "") + "» принята. Скоро админы сделают аккаунт полноценным.";
+  }
 }
 
 $("search").oninput = (e) => render(e.target.value);

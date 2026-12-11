@@ -2,9 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Участник: есть документ users/{uid} и это не гость
     function isMember() {
       return request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'player') != 'guest';
+    }
+    // Гость: сам завёл аккаунт на join.html. Может только подать одну заявку на персонажа (requests/guest_<uid>)
+    // и менять свой Telegram. Игроком (role 'player') его делает админ.
+    function isGuest() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'player') == 'guest';
+    }
+    // Логин из почты входа (логин@lumenia.local), если почта именно такая
+    function emailLoginOk() {
+      return request.auth != null && request.auth.token.email is string
+        && request.auth.token.email.matches('^[a-z0-9._-]{3,20}@lumenia[.]local$');
+    }
+    function myLogin() {
+      return request.auth.token.email.split('@')[0];
     }
     function isAdmin() {
       return request.auth != null &&
@@ -152,14 +169,32 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || isMember());
-      allow create: if isAdmin() && request.resource.data.get('role', 'player') == 'player';
+      // гость видит только себя и админов (нужно, чтобы его заявка уведомила админов)
+      allow read: if request.auth != null && (request.auth.uid == uid || isMember()
+        || (isGuest() && resource.data.role in ['admin', 'admin_premium']));
+      allow create: if (isAdmin() && request.resource.data.get('role', 'player') == 'player')
+        // гость заводит себя сам: роль guest, ник = логин, без авы и описания, Telegram обязателен
+        || (request.auth != null && request.auth.uid == uid && emailLoginOk()
+          && request.resource.data.keys().hasOnly(['nick', 'role', 'avatar', 'bio', 'telegram', 'createdAt'])
+          && request.resource.data.role == 'guest'
+          && request.resource.data.nick == myLogin()
+          && request.resource.data.avatar == ''
+          && request.resource.data.bio == ''
+          && request.resource.data.telegram is string
+          && request.resource.data.telegram.matches('^[A-Za-z0-9_]{5,32}$')
+          && request.resource.data.createdAt == request.time);
       allow update: if (isAdmin()
-            && request.resource.data.get('role', 'player') == resource.data.get('role', 'player')
+            && (request.resource.data.get('role', 'player') == resource.data.get('role', 'player')
+                // принять гостя: единственная смена роли, доступная с сайта
+                || (resource.data.get('role', 'player') == 'guest' && request.resource.data.get('role', 'player') == 'player'))
             && (isPremium() || resource.data.get('role', 'player') != 'admin_premium'))
         || (
         request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar', 'bio', 'nick', 'telegram'])
+        // гость меняет только Telegram (и оставить его пустым нельзя)
+        && (resource.data.get('role', 'player') != 'guest'
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telegram'])
+                && request.resource.data.telegram.matches('^[A-Za-z0-9_]{5,32}$')))
         && (!('bio' in request.resource.data) || request.resource.data.bio.size() <= 500)
         && (!('avatar' in request.resource.data) || request.resource.data.avatar == '' || request.resource.data.avatar.matches('https://res.cloudinary.com/.*'))
         && (!('nick' in request.resource.data) || (request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 24))
@@ -175,6 +210,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['login'])
         && request.resource.data.login is string
         && request.resource.data.login.size() >= 1 && request.resource.data.login.size() <= 64;
+      // гость при вступлении записывает свой логин (ровно тот, что в почте входа)
+      allow create: if request.auth != null && request.auth.uid == uid && emailLoginOk()
+        && request.resource.data.keys().hasOnly(['login'])
+        && request.resource.data.login == myLogin();
     }
 
     // Сообщения (уведомления) в личной папке пользователя
@@ -184,7 +223,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         && request.resource.data.read == true;
       allow delete: if request.auth != null && request.auth.uid == uid;
-      allow create: if isMember()
+      // гость тоже: «заявка подана» себе и «новая заявка» админам (проверка ниже привязывает их к его заявке)
+      allow create: if (isMember() || isGuest())
         && request.resource.data.keys().hasOnly(['type', 'reqId', 'charId', 'charName', 'authorNick', 'actorUid', 'actorNick', 'createdAt', 'read', 'toId', 'toName', 'newsId', 'title'])
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.actorNick == myNick()
@@ -374,7 +414,7 @@ service cloud.firestore {
 
     match /requests/{rid} {
       allow read: if request.auth != null &&
-        (isAdmin() || resource.data.authorUid == request.auth.uid);
+        (rid == 'guest_' + request.auth.uid || isAdmin() || resource.data.authorUid == request.auth.uid);
       allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.authorNick == myNick()
@@ -391,7 +431,8 @@ service cloud.firestore {
             && request.resource.data.get('baseFields', {}).keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts'])
             && request.resource.data.get('newFields', {}).keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts']))
           || (request.resource.data.type == 'newchar'
-            && isMember()
+            // гость — только одна заявка с постоянным номером guest_<uid>
+            && (isMember() || (isGuest() && rid == 'guest_' + request.auth.uid))
             && request.resource.data.keys().hasOnly(['type', 'charName', 'authorUid', 'authorNick', 'data', 'comment', 'status', 'createdAt'])
             && request.resource.data.charName is string
             && request.resource.data.charName.size() >= 1 && request.resource.data.charName.size() <= 100
@@ -404,7 +445,9 @@ service cloud.firestore {
       allow update: if isAdmin();
       allow delete: if isAdmin() || (
         request.auth != null && request.auth.uid == resource.data.authorUid
-        && resource.data.status == 'pending'
+        && (resource.data.status == 'pending'
+            // отклонённую заявку гость убирает, чтобы подать анкету заново
+            || (resource.data.status == 'rejected' && rid == 'guest_' + request.auth.uid))
       );
     }
 

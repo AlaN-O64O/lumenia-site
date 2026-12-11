@@ -5,13 +5,14 @@ import { onAuthStateChanged } from "../../js/core/sdk/auth.js";
 import { doc, getDoc } from "../../js/core/sdk/firestore.js";
 
 // me = { user, uid, nick, role, isAdmin, isPremium, avatar, isMember }
-//   isMember = у аккаунта есть документ users/{uid}. Без него правила Firestore всё равно ничего не пустят.
+//   isMember = у аккаунта есть документ users/{uid} и это не гость. Иначе правила Firestore всё равно ничего не пустят.
+//   isGuest  = гостевой аккаунт (ждёт принятия админом)
 let resolveReady;
 export const userReady = new Promise((r) => (resolveReady = r));
 
 let first = true;
 onAuthStateChanged(auth, async (user) => {
-  const me = { user: null, uid: null, nick: "", role: "", isAdmin: false, isPremium: false, avatar: "", isMember: false };
+  const me = { user: null, uid: null, nick: "", role: "", isAdmin: false, isPremium: false, avatar: "", isMember: false, isGuest: false };
   if (user) {
     me.user = user;
     me.uid = user.uid;
@@ -19,9 +20,10 @@ onAuthStateChanged(auth, async (user) => {
       const snap = await getDoc(doc(db, "users", user.uid));
       if (snap.exists()) {
         const d = snap.data();
-        me.isMember = true;
         me.nick = d.nick || "Аккаунт";
         me.role = d.role || "player";
+        me.isGuest = me.role === "guest";
+        me.isMember = !me.isGuest;
         me.isAdmin = me.role === "admin" || me.role === "admin_premium";
         me.isPremium = me.role === "admin_premium";
         me.avatar = d.avatar || "";

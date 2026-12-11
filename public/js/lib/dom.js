@@ -48,7 +48,33 @@ export function addRoleBadge(ava, role) {
   return ava;
 }
 
-// Аватарка-кружок: картинка, если есть ссылка https://, иначе первая буква имени
+// ★ Базовая аватарка участника (у кого своя не загружена). Картинку кладёт автор сайта в public/img/.
+// Путь от корня сайта, чтобы работал и на страницах в edit/, и в social/. Нет файла — показываем букву ника.
+export const DEFAULT_AVATAR = "/img/default-avatar.png";
+
+// Заполняет кружок аватарки участника: своя картинка → базовая → первая буква ника
+export function fillAvatar(box, src, name) {
+  box.textContent = "";
+  const img = document.createElement("img");
+  img.alt = "";
+  // меняем только картинку на букву: значок роли рядом мог уже появиться
+  const letter = () => img.replaceWith((name || "?")[0].toUpperCase());
+  if (src && src.startsWith("https://")) {
+    img.src = src;
+  } else {
+    img.src = DEFAULT_AVATAR;
+    img.onerror = letter;
+  }
+  box.append(img);
+  return box;
+}
+
+// Аватарка-кружок участника (см. fillAvatar) со значком роли
+export function userAvatar(src, name, cls = "owner-ava", role) {
+  return addRoleBadge(fillAvatar(el("span", cls), src, name), role);
+}
+
+// Аватарка-кружок персонажа: картинка, если есть ссылка https://, иначе первая буква имени
 export function avatarCircle(src, name, cls = "owner-ava", role) {
   const ava = el("span", cls);
   if (src && src.startsWith("https://")) {

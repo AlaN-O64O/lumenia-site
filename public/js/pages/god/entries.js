@@ -24,7 +24,7 @@ export const EXTRA = {
 export async function initEntries(cfg) {
   const { me, id: charId, c: ch } = state;
   const isAdmin = me.isAdmin;
-  const isOwner = !!me.user && (ch.ownerUids || []).includes(me.user.uid);
+  const isOwner = !!me.isMember && (ch.ownerUids || []).includes(me.user.uid);
 
   if (isAdmin || isOwner) {
     $(cfg.addId).href = cfg.editPage + "?char=" + charId + vq();   // новая запись попадёт в ту версию, что открыта

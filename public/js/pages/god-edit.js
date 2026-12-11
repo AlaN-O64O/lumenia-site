@@ -4,7 +4,7 @@
 import { userReady } from "../core/header.js";
 import { db, tgPush } from "../core/firebase.js";
 import { pushNotice, adminUids } from "../core/notify.js";
-import { collection, doc, getDoc, getDocs, addDoc, updateDoc, writeBatch, serverTimestamp } from "../core/sdk/firestore.js";
+import { collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "../core/sdk/firestore.js";
 import { $ } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { BASE_FIELDS, buildFields, readFields } from "../lib/character-fields.js";
@@ -29,8 +29,25 @@ if (id && me.isAdmin && !me.isPremium) {
   } catch (e) { /* нет доступа — обычная проверка ниже */ }
 }
 
-// Править существующего может только админ; предложить нового — любой вошедший участник
-if (lockedForOthers || !(me.isAdmin || (isNew && me.user))) {
+// Гость подаёт только одну заявку: у неё постоянный номер guest_<uid>, вторую база не примет.
+// Отклонённую можно подать заново (старая удаляется перед отправкой новой).
+const guestReqRef = me.isGuest ? doc(db, "requests", "guest_" + me.user.uid) : null;
+let guestOld = null;
+if (guestReqRef && isNew) {
+  try {
+    const s = await getDoc(guestReqRef);
+    if (s.exists()) guestOld = s.data();
+  } catch (e) { console.warn("Заявка гостя:", e); }
+}
+const guestBusy = !!guestOld && guestOld.status !== "rejected";
+
+// Править существующего может только админ; предложить нового — любой вошедший (гость — одного)
+if (lockedForOthers || guestBusy || !(me.isAdmin || (isNew && me.user))) {
+  if (guestBusy) {
+    $("denied").textContent = guestOld.status === "pending"
+      ? "Твоя анкета уже на проверке. Админы напишут тебе в Telegram."
+      : "Твоя анкета уже принята. Остальное откроется, когда админы сделают аккаунт полноценным.";
+  }
   $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
@@ -49,7 +66,9 @@ if (lockedForOthers || !(me.isAdmin || (isNew && me.user))) {
   if (me.isAdmin) {
     const usersSnap = await getDocs(collection(db, "users"));
     const current = data.ownerUids || [];
-    const people = usersSnap.docs.map((d) => ({ uid: d.id, nick: d.data().nick || "?" }));
+    const people = usersSnap.docs.map((d) => ({
+      uid: d.id, nick: (d.data().nick || "?") + (d.data().role === "guest" ? " (гость)" : "")
+    }));
     current.forEach((u) => {
       if (!people.some((p) => p.uid === u)) people.push({ uid: u, nick: "(аккаунт не найден)" });
     });
@@ -88,7 +107,11 @@ if (lockedForOthers || !(me.isAdmin || (isNew && me.user))) {
 
   // Заявка: на нового персонажа или на правку существующего (владельцев через заявку не меняем)
   async function sendRequest(values) {
-    const reqRef = doc(collection(db, "requests"));
+    const reqRef = guestReqRef || doc(collection(db, "requests"));
+    if (guestReqRef && guestOld) {          // отклонённая заявка гостя → подаёт заново
+      await deleteDoc(guestReqRef);
+      guestOld = null;
+    }
     const common = {
       authorUid: me.user.uid, authorNick: me.nick,
       comment: $("comment").value.trim(), status: "pending", createdAt: serverTimestamp()

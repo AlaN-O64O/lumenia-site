@@ -21,4 +21,4 @@ export function humanOf(c) {
 
 // Правят админы и владельцы этого персонажа
 export const canEditHuman = (me, c) =>
-  !!me && (me.isAdmin || !!(me.user && c && (c.ownerUids || []).includes(me.user.uid)));
+  !!me && (me.isAdmin || !!(me.isMember && c && (c.ownerUids || []).includes(me.user.uid)));

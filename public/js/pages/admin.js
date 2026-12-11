@@ -5,7 +5,7 @@ import { requestView, pushNotice, adminUids } from "../core/notify.js";
 import { initializeApp, getApps } from "../core/sdk/app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
 import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc, deleteField } from "../core/sdk/firestore.js";
-import { $, el, fmt, addRoleBadge } from "../lib/dom.js";
+import { $, el, fmt, addRoleBadge, fillAvatar } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { dataOf, getVersion, anketaKey } from "../versions/engine.js";
@@ -100,6 +100,26 @@ if (!me.isAdmin) {
     body.append(el("h2", "", r.type === "newchar"
       ? "Новый персонаж: «" + (r.charName || "?") + "»"
       : "Заявка на правку: «" + (r.charName || "?") + "»" + (getVersion(r.version) ? getVersion(r.version).texts.requestTitle : "")));
+
+    // Анкета от гостевого аккаунта: покажем его Telegram, чтобы было кому написать
+    if (r.type === "newchar" && r.authorUid) {
+      try {
+        const us = await getDoc(doc(db, "users", r.authorUid));
+        if (us.exists() && us.data().role === "guest") {
+          const note = el("div", "note", "Гостевой аккаунт «" + (us.data().nick || "?") + "». ");
+          const tg = us.data().telegram || "";
+          if (tg) {
+            const a = el("a", "", "Написать в Telegram: @" + tg);
+            a.href = "https://t.me/" + encodeURIComponent(tg);
+            a.target = "_blank"; a.rel = "noopener";
+            note.append(a);
+          }
+          note.append(el("div", "muted",
+            "Принятие анкеты не меняет роль: игроком гостя делает кнопка «Принять как игрока» во вкладке «Аккаунты»."));
+          body.append(note);
+        }
+      } catch (e) { /* не страшно */ }
+    }
 
     if (r.status === "pending" && r.type !== "newchar") {
       // предупреждение, если анкету меняли после подачи заявки
@@ -276,6 +296,21 @@ if (!me.isAdmin) {
     }
   }
 
+  // Гостевой аккаунт → полноценный игрок: роль player и публичная мини-карточка (profiles).
+  // Ник остаётся логином, игрок сам сменит его и поставит аватарку в профиле.
+  async function acceptGuest(u) {
+    if (!confirm("Сделать «" + (u.nick || "?") + "» полноценным игроком?")) return;
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, "users", u.id), { role: "player" });
+      batch.set(doc(db, "profiles", u.id), { nick: u.nick || "", avatar: u.avatar || "", role: "player" });
+      await batch.commit();
+      await loadUsers();
+    } catch (e) {
+      alert("Не удалось принять: " + e.message);
+    }
+  }
+
   async function syncProfileRoles(users) {
     try {
       const ps = await getDocs(collection(db, "profiles"));
@@ -327,11 +362,9 @@ if (!me.isAdmin) {
     } catch (e) { console.warn("Логины:", e); }
     users.forEach((u) => { u.login = logins.get(u.id) || u.login || ""; });
     const time = (u) => (u.createdAt ? u.createdAt.toMillis() : 0);
-    users.sort((a, b) => {
-      const ra = a.role === "admin_premium" ? 0 : a.role === "admin" ? 1 : 2;
-      const rb = b.role === "admin_premium" ? 0 : b.role === "admin" ? 1 : 2;
-      return ra - rb || time(a) - time(b);
-    });
+    // Гости — наверху: их нужно принять или удалить
+    const rank = (r) => (r === "guest" ? -1 : r === "admin_premium" ? 0 : r === "admin" ? 1 : 2);
+    users.sort((a, b) => rank(a.role) - rank(b.role) || time(a) - time(b));
 
     syncProfileRoles(users);
 
@@ -345,13 +378,7 @@ if (!me.isAdmin) {
 
       const ava = document.createElement("div");
       ava.className = "hdr-avatar";
-      if (u.avatar) {
-        const img = document.createElement("img");
-        img.src = u.avatar; img.alt = "";
-        ava.append(img);
-      } else {
-        ava.textContent = (u.nick || "?")[0].toUpperCase();
-      }
+      fillAvatar(ava, u.avatar, u.nick);
 
       addRoleBadge(ava, u.role);
 
@@ -374,8 +401,17 @@ if (!me.isAdmin) {
       const ren = document.createElement("button");
       ren.className = "ghost small";
       ren.style.marginTop = "0";
-      ren.textContent = "Переименовать";
-      ren.onclick = (e) => { e.preventDefault(); e.stopPropagation(); renameUser(u); };
+      if (u.role === "guest") {
+        // У гостя вместо «Переименовать» — принятие; ник он потом поставит сам в профиле
+        if (u.telegram) login.textContent += (u.login ? " · " : "") + "ТГ @" + u.telegram;
+        row.classList.add("guest-row");
+        ren.className = "small";
+        ren.textContent = "Принять как игрока";
+        ren.onclick = (e) => { e.preventDefault(); e.stopPropagation(); acceptGuest(u); };
+      } else {
+        ren.textContent = "Переименовать";
+        ren.onclick = (e) => { e.preventDefault(); e.stopPropagation(); renameUser(u); };
+      }
 
       row.append(ava, main, role, date, ren);
       list.append(row);

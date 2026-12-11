@@ -18,6 +18,7 @@ import { initRelations } from "./relations.js";
 import { initTabs } from "./tabs.js";
 import { showOwners } from "./owners.js";
 import { initComments } from "./comments.js";
+import { mountTgCopy } from "./tg-copy.js";
 import { hasHuman, humanOf, canEditHuman } from "../../lib/human.js";
 import { mountWorldScene, goWorld } from "../../lib/world-scene.js";
 
@@ -88,7 +89,8 @@ if (!c) {
     $("editBtn").href = "edit/god-edit.html?id=" + id;
     $("editBtn").classList.remove("hidden");
   }
-  if (!me.isAdmin && me.user && (c.ownerUids || []).includes(me.user.uid)) {
+  if (me.isAdmin) mountTgCopy($("requestBtn"));   // копировать анкету / скачать арты — для дубля в ТГ
+  if (!me.isAdmin && me.isMember && (c.ownerUids || []).includes(me.user.uid)) {
     $("requestBtn").href = "edit/anketa-request.html?char=" + id;
     $("requestBtn").classList.remove("hidden");
   }

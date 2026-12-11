@@ -82,6 +82,7 @@ if (!me.isAdmin) {
           ];
           for (const u of users.docs) {
             if (u.id === me.user.uid) continue;
+            if (u.data().role === "guest") continue;   // гостям новости недоступны
             writes.push([doc(collection(db, "users", u.id, "inbox")), {
               type: "news",
               newsId: newsRef.id,

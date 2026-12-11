@@ -27,7 +27,7 @@ try {
   }
 } catch (e) { /* нет доступа */ }
 
-const isOwner = !!ch && !!me.user && (ch.ownerUids || []).includes(me.user.uid);
+const isOwner = !!ch && !!me.isMember && (ch.ownerUids || []).includes(me.user.uid);
 const norm = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
 
 if (!isOwner) {

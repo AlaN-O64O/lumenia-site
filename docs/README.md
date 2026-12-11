@@ -2,16 +2,19 @@
 
 Сайт лежит в `public/`, выкладка: `firebase deploy --only hosting`. Живой адрес: https://lumenia-gods.web.app
 Firebase на бесплатном тарифе **Spark**: серверных функций нет, всё делает браузер.
-Telegram-уведомления идут через Cloudflare Worker (`tgPush` в `js/core/firebase.js`), его код живёт в Cloudflare, не здесь.
+Telegram-уведомления идут через Cloudflare Worker (`tgPush` в `js/core/firebase.js`). Копия его кода — `worker/telegram-worker.js`,
+в Cloudflare её вставляют вручную.
 
 ```
 CLAUDE.md                       конституция проекта для Claude (что это, где что, правила)
 firebase.json, .firebaserc      настройки Firebase (hosting берёт папку public/)
 firestore.rules                 правила базы (основной сайт + блок соцсети между маркерами SOCIAL RULES)
 social/                         правила соцсети и их сборка (см. docs/social/README.md)
+worker/telegram-worker.js       копия Cloudflare-воркера Telegram (на сайт не выкладывается)
 docs/                           эта документация
 public/                         всё, что видит браузер
-├─ *.html                       публичные страницы: index, story, world, gods, god, profile, inbox, admin, 404
+├─ *.html                       публичные страницы: index, story, world, gods, god, profile, inbox, admin, join (вступление), 404
+├─ img/default-avatar.png       ★ базовая аватарка участника без своей (кладёт автор; нет файла — буква ника)
 ├─ edit/                        страницы правки (лор, отношения, доп. сведения, новости, заявка, анкета, версия)
 ├─ social/                      соцсеть «Цвитор» (адрес /social/), карта файлов в docs/social/README.md
 ├─ css/
@@ -32,12 +35,26 @@ public/                         всё, что видит браузер
      effects/chaos.js               Хаос: дрожащие буквы
      core/                          firebase, шапка и вход, тема сайта, уведомления; sdk/ — версия Firebase SDK
      lib/                           общие помощники: dom, editor (Quill), character-fields, sanitize, cloudinary, fonts,
-                                    rich-view, human (Людской мир), world-scene (переход между мирами)
+                                    rich-view, human (Людской мир), world-scene (переход между мирами), telegram (ТГ-юз)
      pages/                         скрипт каждой страницы; pages/god/ — страница персонажа по частям
 ```
 
 Страницы в `edit/` имеют `<base href="../">`, поэтому все пути внутри них пишутся так же, как на главных страницах.
 Версия Firebase SDK меняется в трёх файлах `js/core/sdk/*.js`.
+
+## Гости (вступление без админа)
+- `join.html` → `js/pages/join.js`: гость сам заводит аккаунт — логин, пароль, Telegram (обязателен).
+  В `users/{uid}` роль `guest`, ник = логин; в `logins/{uid}` — логин.
+- Гость может подать **одну** заявку на персонажа: её номер всегда `requests/guest_<uid>` (`god-edit.js`).
+  Отклонённую — удалить и подать заново. Статус заявки гостю виден на `gods.html`.
+- Гость не может: менять ник/аву/«О себе», комментировать, править лор/отношения, заходить в Цвитор, читать новости.
+- Игроком его делает админ: админ-панель → «Аккаунты» → «Принять как игрока» (роль `player` + карточка `profiles/{uid}`).
+  Принятие анкеты роль не меняет.
+- Ненужного гостя: удалить его документы из базы, а сам аккаунт входа — в консоли Firebase → Authentication.
+
+## Анкета для Telegram
+На странице персонажа у админов кнопки «📋 Копировать анкету» (вся анкета открытой версии, с жирным/курсивом и ссылками
+на арты) и «⬇ Скачать арты» — `js/pages/god/tg-copy.js`.
 
 ## Версии персонажей (кнопки в реестре)
 | id | Название | У кого |

@@ -119,7 +119,7 @@ export function forcedOf(c, charId) {
 export function canEditVersion(v, me, c) {
   if (me.isPremium) return true;
   const f = v.editors.uidsField;
-  return !!(f && me.user && c && (c[f] || []).includes(me.user.uid));
+  return !!(f && me.isMember && c && (c[f] || []).includes(me.user.uid));
 }
 
 // ───── Оформление страниц ─────

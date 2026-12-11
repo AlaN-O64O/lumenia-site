@@ -6,3 +6,8 @@
 .modal-box { background: var(--panel); padding: 28px; border-radius: var(--radius); width: 320px; }
 .modal-box button { width: 100%; margin-top: 10px; }
 #error { color: #ff7b7b; min-height: 20px; margin-top: 10px; }
+.join-hint { margin: 6px 0 0; font-size: 14px; text-align: center; }
+
+/* Страница вступления (join.html) */
+.join-box { max-width: 560px; }
+.join-box .small-note { font-size: 14px; margin-top: 14px; }

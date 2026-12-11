@@ -33,8 +33,8 @@ try {
 } catch (e) { /* нет доступа */ }
 
 const isAdmin = me.isAdmin;
-const isOwner = !!ch && !!me.user && (ch.ownerUids || []).includes(me.user.uid);
-const allowed = !!ch && !!me.user && (isAdmin || isOwner) &&
+const isOwner = !!ch && !!me.isMember && (ch.ownerUids || []).includes(me.user.uid);
+const allowed = !!ch && !!me.isMember && (isAdmin || isOwner) &&
   (!entryId || (entry && (isAdmin || entry.authorUid === me.user.uid)));
 
 if (!allowed) {

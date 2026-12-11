@@ -10,7 +10,7 @@ import { entryActions } from "./entry-actions.js";
 export async function initRelations() {
   const { me, id: charId, c: ch } = state;
   const isAdmin = me.isAdmin;
-  const isOwner = !!me.user && (ch.ownerUids || []).includes(me.user.uid);
+  const isOwner = !!me.isMember && (ch.ownerUids || []).includes(me.user.uid);
   const sees = isAdmin || isOwner;
 
   if (sees) {

@@ -2,9 +2,10 @@
 import { userReady, ROLE_LABEL } from "../core/header.js";
 import { db, auth } from "../core/firebase.js";
 import { signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "../core/sdk/auth.js";
-import { doc, getDoc, writeBatch, collection, query, where, getDocs } from "../core/sdk/firestore.js";
+import { doc, getDoc, updateDoc, writeBatch, collection, query, where, getDocs } from "../core/sdk/firestore.js";
 import { pickFiles, uploadImage } from "../lib/cloudinary.js";
-import { $, addRoleBadge } from "../lib/dom.js";
+import { $, addRoleBadge, fillAvatar } from "../lib/dom.js";
+import { cleanTelegram, TG_OK } from "../lib/telegram.js";
 
 const viewId = new URLSearchParams(location.search).get("id");
 const me = await userReady;
@@ -18,24 +19,10 @@ function drawAvatar(avatar, nick, role) {
   const box = $("ava");
   box.textContent = "";
   box.classList.remove("has-role");
-  if (avatar) {
-    const img = document.createElement("img");
-    img.src = avatar; img.alt = "";
-    box.append(img);
-  } else {
-    box.textContent = (nick || "?")[0].toUpperCase();
-  }
+  fillAvatar(box, avatar, nick);
   addRoleBadge(box, role);
 }
 
-// Из «@name», «https://t.me/name» и т.п. оставляем только юзернейм
-function cleanTelegram(v) {
-  return (v || "").trim()
-    .replace(/^https?:\/\/(www\.)?t\.me\//i, "")
-    .replace(/^@/, "")
-    .replace(/[/?#].*$/, "");
-}
-const TG_OK = /^[A-Za-z0-9_]{5,32}$/;
 
 // Синяя кнопка Telegram
 function showTelegram(tg) {
@@ -119,6 +106,7 @@ async function showMembers() {
     const snap = await getDocs(collection(db, "users"));
     const rank = (r) => (r === "admin_premium" ? 0 : r === "admin" ? 1 : 2);
     const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((u) => u.role !== "guest")          // гости — не участники, их видно только в админ-панели
       .sort((a, b) => rank(a.role) - rank(b.role) || (a.nick || "").localeCompare(b.nick || ""));
     $("membersTitle").textContent = "Участники (" + users.length + ")";
     box.textContent = "";
@@ -129,13 +117,7 @@ async function showMembers() {
 
       const ava = document.createElement("div");
       ava.className = "hdr-avatar";
-      if (u.avatar) {
-        const img = document.createElement("img");
-        img.src = u.avatar; img.alt = "";
-        ava.append(img);
-      } else {
-        ava.textContent = (u.nick || "?")[0].toUpperCase();
-      }
+      fillAvatar(ava, u.avatar, u.nick);
 
       addRoleBadge(ava, u.role);
 
@@ -196,7 +178,14 @@ if (!me.user) {
 
   $("profile").classList.remove("hidden");
   $("ownEdit").classList.remove("hidden");
-  $("uploadAva").classList.remove("hidden");
+  // Гость: ник и аватарка откроются, когда админ сделает аккаунт полноценным. Менять можно только Telegram.
+  if (me.isGuest) {
+    $("nickInput").disabled = true;
+    $("bio").disabled = true;
+    $("guestNote").classList.remove("hidden");
+  } else {
+    $("uploadAva").classList.remove("hidden");
+  }
   $("nickTitle").textContent = me.nick;
   $("roleLabel").textContent = ROLE_LABEL[me.role] || "Участник";
   $("ownView").classList.remove("hidden");
@@ -209,7 +198,7 @@ if (!me.user) {
     $("settingsBtn").textContent = open ? "Закрыть настройки" : "Изменить профиль и пароль";
     if (open) $("settings").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  showMembers();
+  if (!me.isGuest) showMembers();   // список участников гостю не виден (правила базы)
   $("nickInput").value = me.nick;
   $("tgInput").value = od.telegram || "";
   $("bio").value = me.bio;
@@ -238,6 +227,21 @@ if (!me.user) {
     const nick = $("nickInput").value.trim();
     const tg = cleanTelegram($("tgInput").value);
     const bio = $("bio").value.trim();
+
+    if (me.isGuest) {                       // гость меняет только Telegram, и он обязателен
+      if (!TG_OK.test(tg)) { st.textContent = "Telegram обязателен: 5–32 символа, латиница, цифры и подчёркивание."; return; }
+      $("saveBtn").disabled = true;
+      try {
+        await updateDoc(doc(db, "users", me.user.uid), { telegram: tg });
+        showTelegram(tg);
+        $("tgInput").value = tg;
+        st.textContent = "Сохранено ✓";
+      } catch (e) {
+        st.textContent = "Не удалось сохранить: " + e.message;
+      }
+      $("saveBtn").disabled = false;
+      return;
+    }
 
     if (!/^[\p{L}\p{N} ._-]{2,24}$/u.test(nick)) {
       st.textContent = "Имя: 2–24 символа, только буквы, цифры, пробел, точка, дефис и подчёркивание.";

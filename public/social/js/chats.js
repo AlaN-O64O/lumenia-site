@@ -13,8 +13,11 @@ const msgs = (id) => collection(db, "soc_chats", id, "messages");
 const chatRef = (id) => doc(db, "soc_chats", id);
 const fail = (e) => console.error("Чаты:", e);
 export const uidsOf = (ids) => [...new Set(ids.flatMap((i) => charById(i)?.ownerUids || []))];
+// Служебная запись группы. Правила пускают её только вместе с изменением самой группы в том же пакете
+// и с тем же текстом, что в lastMessage (поэтому текст обрезается так же, до 100 символов).
+const LAST = 100;
 const note = (batch, id, charId, ownerUid, text) =>
-  batch.set(doc(msgs(id)), { charId, ownerUid, type: "system", text, createdAt: serverTimestamp() });
+  batch.set(doc(msgs(id)), { charId, ownerUid, type: "system", text: text.slice(0, LAST), createdAt: serverTimestamp() });
 const dmBase = (a, b, state, last) => ({
   type: "dm", members: [a.id, b.id].sort(), memberUids: [...new Set([...a.ownerUids, ...b.ownerUids])],
   state, initiator: a.id, lastMessage: last, lastAt: serverTimestamp(), createdAt: serverTimestamp()
@@ -25,12 +28,21 @@ export const watchChats = (uid, fn) => onSnapshot(
   query(collection(db, "soc_chats"), where("memberUids", "array-contains", uid)),
   (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() }))), fail);
 
-export const watchReads = (charId, fn) => onSnapshot(
-  query(collection(db, "soc_reads"), where("charId", "==", charId)),
-  (s) => fn(new Map(s.docs.map((d) => [d.data().chatId, d.data().readAt?.toMillis() ?? Date.now()]))), fail);
+// Отметки «прочитано» у каждого человека свои (документ «чат_персонаж_uid»), чужие читать нельзя.
+// Старые отметки без uid в конце тоже попадают сюда (если их ставил я) — берём самую свежую.
+export const watchReads = (charId, uid, fn) => onSnapshot(
+  query(collection(db, "soc_reads"), where("ownerUid", "==", uid), where("charId", "==", charId)),
+  (s) => {
+    const map = new Map();
+    for (const d of s.docs) {
+      const t = d.data().readAt?.toMillis() ?? Date.now();
+      if (t > (map.get(d.data().chatId) ?? 0)) map.set(d.data().chatId, t);
+    }
+    fn(map);
+  }, fail);
 
 export const markRead = (chatId, charId, ownerUid) =>
-  setDoc(doc(db, "soc_reads", chatId + "_" + charId), { chatId, charId, ownerUid, readAt: serverTimestamp() }).catch(fail);
+  setDoc(doc(db, "soc_reads", chatId + "_" + charId + "_" + ownerUid), { chatId, charId, ownerUid, readAt: serverTimestamp() }).catch(fail);
 
 export const watchMessages = (id, fn) =>
   onSnapshot(query(msgs(id), orderBy("createdAt", "desc"), limit(50)), (s) => fn(s.docs), fail);
@@ -88,13 +100,13 @@ export async function reRequest(chatId, me, other) {
 // ---- Группы ----
 export async function createGroup({ creator, ownerUid, name, avatar, about }) {
   const ref = doc(collection(db, "soc_chats"));
-  const text = creator.name + " создал(а) группу";
-  await setDoc(ref, {
+  const text = (creator.name + " создал(а) группу").slice(0, LAST);
+  const batch = writeBatch(db);   // группа и запись «создал(а)» — одним пакетом
+  batch.set(ref, {
     type: "group", name, avatar, about, members: [creator.id], memberUids: uidsOf([creator.id]),
     creatorChar: creator.id, admins: [creator.id], adminUids: uidsOf([creator.id]),
     lastMessage: { text, charId: creator.id }, lastAt: serverTimestamp(), createdAt: serverTimestamp()
   });
-  const batch = writeBatch(db);
   note(batch, ref.id, creator.id, ownerUid, text);
   await batch.commit();
   return ref.id;
@@ -102,12 +114,12 @@ export async function createGroup({ creator, ownerUid, name, avatar, about }) {
 
 // Изменение группы + системное сообщение одним пакетом. data: name, avatar, about, members, admins.
 export function changeGroup(id, charId, ownerUid, data, text) {
-  const patch = { ...data, lastMessage: { text: text.slice(0, 100), charId }, lastAt: serverTimestamp() };
+  const patch = { ...data, lastMessage: { text: text.slice(0, LAST), charId }, lastAt: serverTimestamp() };
   if (data.members) patch.memberUids = uidsOf(data.members);
   if (data.admins) patch.adminUids = uidsOf(data.admins);
   const batch = writeBatch(db);
   batch.update(chatRef(id), patch);
-  note(batch, id, charId, ownerUid, text.slice(0, 2000));
+  note(batch, id, charId, ownerUid, text);
   return batch.commit();
 }
 
@@ -117,7 +129,7 @@ export async function addMember(id, actor, ownerUid, cur, newId) {
   const memberUids = [...new Set([...cur.memberUids, ...(charById(newId)?.ownerUids || [])])];
   const text = actor.name + " добавил(а): " + (charById(newId)?.name || "персонаж");
   const batch = writeBatch(db);
-  batch.update(chatRef(id), { members, memberUids, lastMessage: { text: text.slice(0, 100), charId: actor.id }, lastAt: serverTimestamp() });
+  batch.update(chatRef(id), { members, memberUids, lastMessage: { text: text.slice(0, LAST), charId: actor.id }, lastAt: serverTimestamp() });
   note(batch, id, actor.id, ownerUid, text);
   await batch.commit();
   cur.members = members;
@@ -152,7 +164,7 @@ export async function joinGroup(groupId, me, uid) {
   const batch = writeBatch(db);
   batch.update(chatRef(groupId), {
     members: arrayUnion(me.id), memberUids: arrayUnion(...me.ownerUids),
-    lastMessage: { text: text.slice(0, 100), charId: me.id }, lastAt: serverTimestamp()
+    lastMessage: { text: text.slice(0, LAST), charId: me.id }, lastAt: serverTimestamp()
   });
   note(batch, groupId, me.id, uid, text);
   await batch.commit();

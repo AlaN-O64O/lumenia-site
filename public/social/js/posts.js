@@ -85,7 +85,7 @@ export async function createRepost({ char, ownerUid, post, text }) {
   };
   const batch = writeBatch(db);
   batch.set(ref, data);
-  batch.update(doc(db, "soc_posts", targetId), { reposts: increment(1) });
+  batch.update(doc(db, "soc_posts", targetId), { reposts: increment(1), act: ref.id });   // act: какой репост добавил +1
   await batch.commit();
   notifyMentions(text, char.id, ref.id);
   return { id: ref.id, ...data, createdAt: null };
@@ -99,7 +99,7 @@ export async function deletePost(post) {
     try {
       const batch = writeBatch(db);
       batch.delete(ref);
-      batch.update(doc(db, "soc_posts", post.repostOf), { reposts: increment(-1) });
+      batch.update(doc(db, "soc_posts", post.repostOf), { reposts: increment(-1), act: post.id });   // act: какой репост удалён
       await batch.commit();
       return;
     } catch (e) { /* оригинал удалён или счётчик уже 0: удаляем только репост */ }

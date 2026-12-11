@@ -1,12 +1,15 @@
-// Склеивает firestore.rules и social/firestore.social.rules в social/_combined.rules.
+// Вставляет правила соцсети (social/firestore.social.rules) в firestore.rules — между маркерами
+// SOCIAL RULES START / END. После этого firestore.rules — полные, настоящие правила базы.
+// Копия кладётся в social/_combined.rules (удобно вставлять целиком в консоль Firebase).
 // Запуск из корня репозитория:  node social/build-rules.mjs
-// Результат вставляется целиком в консоль Firebase → Firestore → Правила → Опубликовать.
+// Выложить: firebase deploy --only firestore:rules  (или вставить файл в консоль Firebase → Firestore → Правила)
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const main = readFileSync(path.join(root, "firestore.rules"), "utf8");
+const mainPath = path.join(root, "firestore.rules");
+const main = readFileSync(mainPath, "utf8");
 const block = readFileSync(path.join(root, "social", "firestore.social.rules"), "utf8").trim();
 const START = "// ===== SOCIAL RULES START =====";
 const END = "// ===== SOCIAL RULES END =====";
@@ -23,5 +26,6 @@ if (s !== -1 && e > s) {
   const prev = main.lastIndexOf("}", last - 1);
   out = main.slice(0, prev) + "\n    " + START + "\n" + block + "\n    " + END + "\n  " + main.slice(prev);
 }
+writeFileSync(mainPath, out);
 writeFileSync(path.join(root, "social", "_combined.rules"), out);
-console.log("Готово: social/_combined.rules (" + out.length + " символов). Вставь его в консоль Firebase.");
+console.log("Готово: firestore.rules и social/_combined.rules (" + out.length + " символов).");

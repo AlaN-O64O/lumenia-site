@@ -1,6 +1,21 @@
 // Пропускаем только безопасное оформление. DOMPurify подключается на странице.
 const okColor = (v) => /^[#a-z0-9(),.\s%]+$/i.test(v);
 
+// Белый список: только то, что умеет редактор Quill (и немного обычной разметки для старых текстов).
+// Всё остальное вырезается. Без списка DOMPurify пропускает <style>, <form>, <input>, <svg>…
+// — через них в анкету можно встроить поддельное окно «войдите снова» или перекрасить весь сайт.
+const PURIFY = {
+  ALLOWED_TAGS: [
+    "p", "br", "span", "div", "strong", "b", "em", "i", "u", "s", "strike", "sub", "sup", "small",
+    "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "code", "hr",
+    "ol", "ul", "li", "a", "img",
+    "table", "thead", "tbody", "tr", "th", "td"
+  ],
+  // без id и name: чужой текст не сможет «подменить» элементы страницы с теми же id
+  ALLOWED_ATTR: ["href", "src", "alt", "title", "class", "style", "target", "rel", "data-list", "width", "height", "colspan", "rowspan"],
+  ALLOW_DATA_ATTR: false
+};
+
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "IMG") {
     const src = node.getAttribute("src") || "";
@@ -37,7 +52,7 @@ const BIDI = /[\u202A-\u202E\u2066-\u2069]/g;       // символы, пере�
 const BLANKS = /(?:<p><br><\/p>){4,}/g;             // не больше 3 пустых строк подряд
 
 export function cleanHtml(html) {
-  let s = DOMPurify.sanitize(html || "");
+  let s = DOMPurify.sanitize(html || "", PURIFY);
   s = s.replace(BIDI, "")
        .replace(MARKS, "$1")
        .replace(BLANKS, "<p><br></p><p><br></p><p><br></p>");

@@ -165,6 +165,8 @@ export function openGroupInfo({ char, id }) {
           m.body.append(name, about, button("soc-btn primary", "Сохранить", async () => {
             const t = name.value.trim();
             if (!t) { e2.textContent = "Нужно название."; return; }
+            // ничего не поменяли — нечего и записывать (служебная запись без изменения группы базой не принимается)
+            if (t === g.name && about.value.trim() === (g.about || "")) { m.close(); return; }
             try {
               await api.changeGroup(id, char.id, ctx.me.uid, { name: t, about: about.value.trim() }, char.name + " обновил(а) данные группы");
               m.close();

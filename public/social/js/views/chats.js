@@ -97,7 +97,7 @@ function renderList(host, char) {
     });
   }
   const offChats = api.watchChats(ctx.me.uid, (v) => { chats = v; draw(); });
-  const offReads = api.watchReads(char.id, (v) => { reads = v; draw(); });
+  const offReads = api.watchReads(char.id, ctx.me.uid, (v) => { reads = v; draw(); });
   return () => { offChats(); offReads(); };
 }
 

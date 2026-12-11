@@ -30,9 +30,11 @@
 - `public/edit/*.html` имеют `<base href="../">` — пути внутри пишутся как с корня `public/`.
 - Версия Firebase SDK — только в `public/js/core/sdk/*.js`.
 - `public/social/` — соцсеть Цвитор, карта файлов в `docs/social/README.md`, план — `docs/social/SOCIAL-PLAN.md`.
-- `firestore.rules` — правила базы. Блок соцсети между маркерами `SOCIAL RULES START/END`
-  собирается из `social/firestore.social.rules` командой `node social/build-rules.mjs` → `social/_combined.rules`
-  (полный файл, его вставляют в консоль Firebase). ⚠️ На 2026-12-12 `firestore.rules` отставал от `_combined.rules`.
+- `firestore.rules` — полные правила базы (подключены в `firebase.json`). Блок соцсети между маркерами
+  `SOCIAL RULES START/END` правится в `social/firestore.social.rules`, потом `node social/build-rules.mjs`
+  вставляет его в `firestore.rules` (и кладёт копию в `social/_combined.rules` для консоли Firebase).
+  Проверка без выкладки: `firebase deploy --only firestore:rules --dry-run`.
+- В правилах `versionsAnketaOnly()` перечислены id новых версий из реестра — новую версию дописывать и туда.
 - `docs/HISTORY.md` — история правок (пути там старые, до рефакторинга).
 
 ## Роли

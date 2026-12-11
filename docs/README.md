@@ -49,9 +49,12 @@ public/                         всё, что видит браузер
 | `chaos` | Хаос (эффект без кнопки) | один персонаж |
 
 ## Правила базы
-- Правила соцсети правятся в `social/firestore.social.rules`, потом `node social/build-rules.mjs` собирает
-  полный файл `social/_combined.rules` — его вставляют в консоль Firebase → Firestore → Правила.
-- ⚠️ Следить, чтобы `firestore.rules` совпадал с тем, что выложено в консоли.
+- `firestore.rules` — полные правила (на него указывает `firebase.json`).
+- Правила соцсети правятся в `social/firestore.social.rules`, потом `node social/build-rules.mjs` вставляет их
+  в `firestore.rules` между маркерами и кладёт ту же копию в `social/_combined.rules`.
+- Проверить, что правила собираются (ничего не публикуя): `firebase deploy --only firestore:rules --dry-run`.
+- Выложить: `firebase deploy --only firestore:rules` или вставить файл в консоль Firebase → Firestore → Правила.
+- Логины для входа лежат в закрытой коллекции `logins/{uid}` (видят только админы), а не в `users`.
 
 См. также: `HELP-WITH-NEW-BUTTON.md` (как добавить версию), `INFECTION.md` (Заражение), `HISTORY.md` (старая история правок),
 `REFACTOR-PLAN.md` (план наведения порядка), `social/` (соцсеть).

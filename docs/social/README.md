@@ -37,6 +37,10 @@ public/social/
    └─ views/               экраны: feed.js (лента), profile.js (профиль), chats.js (чаты), notifs.js (уведомления)
 social/
 ├─ firestore.social.rules  блок правил соцсети (вставляется между маркерами в firestore.rules)
-├─ build-rules.mjs         склейка правил: node social/build-rules.mjs → social/_combined.rules
-└─ .gitignore              когда-то скрывал _combined.rules; сейчас этот файл хранится в git — это актуальные правила целиком
+├─ build-rules.mjs         склейка правил: node social/build-rules.mjs → firestore.rules (+ копия social/_combined.rules)
+└─ .gitignore              когда-то скрывал _combined.rules; сейчас этот файл хранится в git (копия firestore.rules)
 ```
+
+Счётчики поста (likes, dislikes, comments, reposts) меняются только вместе с полем `act` — id реакции,
+комментария или репоста, который создаётся/удаляется в том же пакете. Правила сверяют сдвиг счётчика с этим документом.
+Отметки «прочитано» (`soc_reads`) у каждого человека свои: id `чат_персонаж_uid`, читать можно только свои.

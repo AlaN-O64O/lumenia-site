@@ -4,7 +4,7 @@ import { db, auth, firebaseConfig } from "../core/firebase.js";
 import { requestView, pushNotice, adminUids } from "../core/notify.js";
 import { initializeApp, getApps } from "../core/sdk/app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
-import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc } from "../core/sdk/firestore.js";
+import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc, deleteField } from "../core/sdk/firestore.js";
 import { $, el, fmt, addRoleBadge } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
@@ -293,10 +293,39 @@ if (!me.isAdmin) {
     }
   }
 
+  // ---------- Логины: перенос в закрытую коллекцию logins (один раз) ----------
+  // Раньше логин лежал в users/{uid}.login, а users читает любой участник. Теперь — в logins/{uid}, их видят только админы.
+  $("hideLoginsBtn").onclick = async () => {
+    if (!confirm("Перенести логины в закрытое место? Из открытой карточки участника поле login будет убрано.")) return;
+    $("hideLoginsMsg").textContent = "Работаю…";
+    try {
+      const us = await getDocs(collection(db, "users"));
+      const todo = us.docs.filter((d) => typeof d.data().login === "string" && d.data().login);
+      for (let i = 0; i < todo.length; i += 200) {          // по 2 записи на человека, в пакете не больше 500
+        const batch = writeBatch(db);
+        for (const d of todo.slice(i, i + 200)) {
+          batch.set(doc(db, "logins", d.id), { login: d.data().login });   // сначала копия в закрытое место…
+          batch.update(d.ref, { login: deleteField() });                  // …и в том же пакете убираем из открытого
+        }
+        await batch.commit();
+      }
+      $("hideLoginsMsg").textContent = todo.length ? "Готово ✓ Перенесено логинов: " + todo.length : "Переносить нечего ✓";
+      await loadUsers();
+    } catch (e) {
+      $("hideLoginsMsg").textContent = "Не удалось: " + e.message;
+    }
+  };
+
   // ---------- Аккаунты: список ----------
   async function loadUsers() {
     const snap = await getDocs(collection(db, "users"));
     const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // логины из закрытой коллекции (у старых аккаунтов, пока их не перенесли, логин ещё в самом users)
+    const logins = new Map();
+    try {
+      (await getDocs(collection(db, "logins"))).docs.forEach((d) => logins.set(d.id, d.data().login));
+    } catch (e) { console.warn("Логины:", e); }
+    users.forEach((u) => { u.login = logins.get(u.id) || u.login || ""; });
     const time = (u) => (u.createdAt ? u.createdAt.toMillis() : 0);
     users.sort((a, b) => {
       const ra = a.role === "admin_premium" ? 0 : a.role === "admin" ? 1 : 2;
@@ -395,8 +424,9 @@ if (!me.isAdmin) {
 
       const nb = writeBatch(db);
       nb.set(doc(db, "users", cred.user.uid), {
-        login, nick, role, avatar: "", bio: "", telegram: "", createdAt: serverTimestamp()
+        nick, role, avatar: "", bio: "", telegram: "", createdAt: serverTimestamp()
       });
+      nb.set(doc(db, "logins", cred.user.uid), { login });   // логин — в закрытое место, его видят только админы
       nb.set(doc(db, "profiles", cred.user.uid), { nick, avatar: "", role });
       await nb.commit();
 

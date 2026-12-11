@@ -40,7 +40,7 @@ export async function addComment({ post, char, ownerUid, text, parentId = "", re
   };
   const batch = writeBatch(db);
   batch.set(ref, data);
-  batch.update(doc(db, "soc_posts", post.id), { comments: increment(1) });
+  batch.update(doc(db, "soc_posts", post.id), { comments: increment(1), act: ref.id });   // act: какой комментарий добавил +1
   await batch.commit();
   if (parentId) notify("reply", char.id, replyToCharId, post.id, text);
   if (!parentId || replyToCharId !== post.charId) notify("comment", char.id, post.charId, post.id, text);
@@ -59,7 +59,7 @@ export async function removeComment({ post, comment }) {
     if (snap.docs.length > 480) throw new Error("Слишком много ответов для одного удаления");
     snap.docs.forEach((d) => { batch.delete(d.ref); n++; });
   }
-  batch.update(doc(db, "soc_posts", post.id), { comments: increment(-n) });
+  batch.update(doc(db, "soc_posts", post.id), { comments: increment(-n), act: comment.id });   // act: какой комментарий удалён
   await batch.commit();
   return n;
 }

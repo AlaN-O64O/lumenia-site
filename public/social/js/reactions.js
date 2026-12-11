@@ -39,7 +39,7 @@ export async function setReaction({ post, char, ownerUid, prev, next }) {
     batch.update(ref, { type: next });  // меняем только тип, остальное остаётся
   }
   const d = deltas(prev, next);
-  const upd = {};
+  const upd = { act: ref.id };   // act: какая реакция двигает счётчик (правила сверяют сдвиг с ней)
   if (d.likes) upd.likes = increment(d.likes);
   if (d.dislikes) upd.dislikes = increment(d.dislikes);
   batch.update(doc(db, "soc_posts", post.id), upd);

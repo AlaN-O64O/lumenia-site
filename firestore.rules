@@ -80,8 +80,8 @@ service cloud.firestore {
       let b = resource.data.get('versions', {});
       let a = request.resource.data.get('versions', {});
       return a == b
-        || (a.diff(b).affectedKeys().hasOnly(['shatter', 'distorted'])
-            && verKeep(b, a, 'shatter') && verKeep(b, a, 'distorted'));
+        || (a.diff(b).affectedKeys().hasOnly(['shatter', 'distorted', 'thirst'])
+            && verKeep(b, a, 'shatter') && verKeep(b, a, 'distorted') && verKeep(b, a, 'thirst'));
     }
 
     // ── Уведомления во «Входящих» ──

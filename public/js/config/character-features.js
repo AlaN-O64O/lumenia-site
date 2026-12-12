@@ -14,6 +14,8 @@ import { mountFire } from "../versions/fusion/fire.js";
 import { mountShatter } from "../versions/shatter/fx.js";
 import { DISTORTED_BUTTON_HTML } from "../versions/distorted/button.js";
 import { mountDistorted } from "../versions/distorted/fx.js";
+import { THIRST_BUTTON_HTML } from "../versions/thirst/button.js";
+import { mountThirst } from "../versions/thirst/fx.js";
 import { dyslexia } from "../effects/chaos.js";
 
 // ───────────────────────────────────────────────────────────────────────────────────────────
@@ -91,6 +93,21 @@ export const VERSIONS = [
       text: "#f3e6d8", muted: "#c49a8f", line: "#6b1420"
     },
     texts: { hintOn: "Назад пути нет…", hintOff: "Назад пути нет…", hintLocked: "Назад пути нет…" },
+  },
+
+  // ── Голод и Жажда: версия Богини Голода и Жажды (кнопка-стопка, страница наполняется розовым пойлом) ──
+  {
+    id: "thirst",
+    label: "Голод и Жажда",
+    appliesTo: ["PAiMO4aIeMs3n4554Qwn"],          // ID Богини Голода и Жажды
+    editors: { premium: true },
+    button: { className: "thirst-btn", html: THIRST_BUTTON_HTML, color: "#ff5fa2" },
+    mount: mountThirst,
+    palette: {
+      accent: "#ff5fa2", bg: "#12060f", glow: "#3d0f2c", panel: "#1f0b1a",
+      text: "#fde8f2", muted: "#d59cba", line: "#7a2a57"
+    },
+    texts: { hintOn: "Вернуть обычный вид", hintOff: "Налить до краёв" },
   },
 ];
 

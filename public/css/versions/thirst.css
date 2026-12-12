@@ -1,0 +1,105 @@
+/* ГОЛОД И ЖАЖДА (id: thirst; Богиня Голода и Жажды) — розовое пойло. JS-часть: js/versions/thirst/ */
+
+/* ── Кнопка: стопка с розовой жидкостью ── */
+.ver-btn.thirst-btn { filter: drop-shadow(0 0 4px rgba(255,95,162,.4)); }
+.thirst-btn .halo { background: radial-gradient(circle, rgba(20,6,16,.95) 28%, rgba(255,95,162,.45) 55%, transparent 72%); }
+.thirst-btn .th-face { fill: #1a0915; stroke: #ff5fa2; stroke-width: 2.5; transition: fill .5s, stroke-width .5s; }
+.thirst-btn .th-glass { fill: rgba(255,230,242,.08); stroke: #f8dbe9; stroke-width: 2; stroke-linejoin: round; }
+.thirst-btn .th-base { fill: #f8dbe9; opacity: .85; }
+.thirst-btn .th-shine { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 2; stroke-linecap: round; }
+.thirst-btn .th-level { transform: translateY(54px); transition: transform .9s cubic-bezier(.3,.8,.3,1); }
+.thirst-btn .th-liq { fill: #ff5fa2; animation: th-slosh 2.6s linear infinite; }
+.thirst-btn .th-bub { fill: rgba(255,238,246,.9); opacity: 0; }
+@keyframes th-slosh { to { transform: translateX(-20px); } }
+
+.ver-btn.thirst-btn.on { filter: drop-shadow(0 0 8px #ff5fa2) drop-shadow(0 0 18px rgba(255,95,162,.6)); }
+.thirst-btn.on .th-face { fill: #2a0c20; stroke-width: 4; }
+.thirst-btn.on .th-level { transform: translateY(30px); }
+.thirst-btn.on .th-bub { animation: th-bub 1.8s ease-in infinite; }
+.thirst-btn.on .th-bub:nth-of-type(2) { animation-delay: -.6s; animation-duration: 2.2s; }
+.thirst-btn.on .th-bub:nth-of-type(3) { animation-delay: -1.2s; }
+@keyframes th-bub {
+  0%   { opacity: 0;  transform: translateY(0); }
+  20%  { opacity: .9; }
+  100% { opacity: 0;  transform: translateY(-38px); }
+}
+
+/* ── Фон: розовое море на 2/3 экрана. Видно, когда на странице включена эта версия ── */
+#thirst-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1s; }
+body.v-thirst-page #thirst-fx { opacity: 1; }
+
+/* Уровень жидкости. Без версии — ушла вниз за экран; с версией — наливается снизу (анимация играет при каждом открытии) */
+.th-sea {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 66vh;
+  transform: translateY(calc(100% + 90px)); transition: transform 1.4s ease-in;
+}
+body.v-thirst-page .th-sea { transform: none; animation: th-fill 3.2s cubic-bezier(.25,.8,.25,1) both; }
+@keyframes th-fill { from { transform: translateY(calc(100% + 90px)); } }
+
+/* Вся толща жидкости медленно покачивается вверх-вниз */
+.th-bob { position: absolute; inset: 0; animation: th-bob 7s ease-in-out infinite alternate; }
+@keyframes th-bob { from { transform: translateY(-1.2vh); } to { transform: translateY(1vh); } }
+
+/* Сама жидкость: светлее у поверхности, темнее ко дну */
+.th-body {
+  position: absolute; inset: 0; overflow: hidden;
+  background: linear-gradient(180deg, #b8397c 0%, #8a2160 30%, #4d0d36 70%, #2a0619 100%);
+}
+.th-body::before {   /* блик у поверхности */
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 70px;
+  background: linear-gradient(180deg, rgba(255,190,222,.35), transparent);
+}
+
+/* Волны: три слоя, каждый едет со своей скоростью. Передняя — того же цвета, что верх жидкости */
+.th-wave {
+  position: absolute; left: 0; bottom: calc(100% - 2px); width: 200%; height: 44px;
+  will-change: transform; animation: th-roll 9s linear infinite;
+}
+.th-wave1 { height: 62px; animation-duration: 15s; animation-direction: reverse; }
+.th-wave1 path { fill: rgba(255,150,198,.3); }
+.th-wave2 { height: 52px; animation-duration: 11s; }
+.th-wave2 path { fill: rgba(232,88,160,.55); }
+.th-wave3 path { fill: #b8397c; }
+@keyframes th-roll { to { transform: translateX(-50%); } }
+
+/* Пузырьки: поднимаются со дна, покачиваясь, и лопаются у поверхности */
+.th-body i {
+  position: absolute; left: var(--x); bottom: -20px; width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.95) 0 16%, rgba(255,205,228,.35) 42%, rgba(255,160,205,.12) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255,214,234,.5);
+  animation: th-rise var(--d) linear infinite; animation-delay: var(--dl);
+}
+@keyframes th-rise {
+  0%   { opacity: 0;  transform: translate(0, 0); }
+  10%  { opacity: .9; }
+  50%  { transform: translate(var(--sw), -33vh); }
+  88%  { opacity: .9; }
+  100% { opacity: 0;  transform: translate(0, calc(-66vh + 10px)) scale(1.2); }
+}
+
+/* Дымка над поверхностью */
+.th-mist { position: absolute; left: 0; right: 0; bottom: 100%; height: 24vh; }
+.th-mist u {
+  position: absolute; left: var(--x); bottom: -7vh; width: var(--w); height: 20vh; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,205,230,.2), transparent);
+  animation: th-drift var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
+}
+@keyframes th-drift {
+  from { transform: translate(-6vw, 1vh); opacity: .6; }
+  to   { transform: translate(8vw, -3vh); opacity: 1; }
+}
+
+/* ── Список богов: розовая жидкость плещется внизу карточки ── */
+.god.v-thirst, .god-card.v-thirst { position: relative; isolation: isolate; overflow: hidden; }
+.god.v-thirst::before, .god-card.v-thirst::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255,95,162,.22));
+  animation: th-glass 4s ease-in-out infinite alternate;
+}
+@keyframes th-glass { from { opacity: .5; transform: translateY(6%); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .th-sea, .th-bob, .th-wave, .th-body i, .th-mist u, .thirst-btn *,
+  .god.v-thirst::before, .god-card.v-thirst::before { animation: none !important; transition: none !important; }
+  .th-body i { display: none; }
+}

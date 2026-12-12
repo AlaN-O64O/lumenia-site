@@ -1,6 +1,6 @@
 // Вкладки «Лор» (временная линия) и «Доп. сведения» (карточки) на странице персонажа.
 import { db } from "../../core/firebase.js";
-import { doc, collection, getDocs, query, where, deleteDoc } from "../../core/sdk/firestore.js";
+import { doc, collection, getDocs, query, where, deleteDoc, writeBatch, updateDoc } from "../../core/sdk/firestore.js";
 import { $, el, fmt } from "../../lib/dom.js";
 import { richView } from "../../lib/rich-view.js";
 import { entryVer, decorCorner } from "../../versions/engine.js";
@@ -14,6 +14,12 @@ export const LORE = {
   editPage: "edit/lore-edit.html", listClass: "timeline", entryClass: "t-entry",
   hiddenFilter: true, tab: "lore"
 };
+// Порядок доп. сведений: закреплённые сверху, дальше по полю order (меньше — выше).
+// У записи без order ключ = минус время создания, поэтому по умолчанию новые идут первыми,
+// и новая запись появляется наверху даже после ручной перестановки.
+const sortKey = (e) => (typeof e.order === "number" ? e.order : -(e.createdAt ? e.createdAt.toMillis() : 0));
+const byPinAndOrder = (a, b) => (!!b.pinned - !!a.pinned) || (sortKey(a) - sortKey(b));
+
 export const EXTRA = {
   sub: "extras", listId: "extraList", barId: "extraBar", addId: "addExtra",
   editPage: "edit/extra-edit.html", listClass: "x-list", entryClass: "x-card",
@@ -39,6 +45,7 @@ export async function initEntries(cfg) {
       .sort((a, b) => time(b) - time(a));
   }
   const entries = state.cache[cfg.sub].filter((e) => entryVer(e) === state.view);
+  if (cfg.sub === "extras") entries.sort(byPinAndOrder);
 
   const list = $(cfg.listId);
   list.innerHTML = "";
@@ -49,12 +56,15 @@ export async function initEntries(cfg) {
     return;
   }
 
-  for (const e of entries) {
+  entries.forEach((e, i) => {
     const box = el("div", cfg.entryClass + (e.hidden ? " hidden-entry" : ""));
     box.insertAdjacentHTML("afterbegin", decorCorner);   // уголок-украшение версии (у заражённой — трещина)
 
     if (cfg.sub === "extras") {
-      box.append(el("div", "kind-badge", KINDS[e.kind] || KINDS.other));
+      const badges = el("div", "x-badges");
+      if (e.pinned) badges.append(el("span", "kind-badge pin-badge", "📌 Закреплено"));
+      badges.append(el("span", "kind-badge", KINDS[e.kind] || KINDS.other));
+      box.append(badges);
     }
 
     box.append(el("div", "t-meta", fmt(e.createdAt) + " · " + (e.author || "") +
@@ -65,14 +75,64 @@ export async function initEntries(cfg) {
     box.append(richView(e.html).wrap);
 
     const mine = !!me.user && e.authorUid === me.user.uid && isOwner;
+    let act = null;
     if (isAdmin || mine) {
-      box.append(entryActions({
+      act = entryActions({
         editHref: cfg.editPage + "?char=" + charId + "&id=" + e.id + (entryVer(e) ? "&v=" + entryVer(e) : ""),
         confirmText: "Удалить запись насовсем? Вернуть её будет нельзя.",
         remove: () => deleteDoc(doc(db, "characters", charId, cfg.sub, e.id)),
         backHref: "god.html?id=" + charId + "&tab=" + cfg.tab + vq()   // остаёмся в своей версии
-      }));
+      });
     }
+    // Порядок и закреп доп. сведений: владелец персонажа и админы, для любых записей персонажа
+    if (cfg.sub === "extras" && (isAdmin || isOwner)) {
+      act = act || el("div", "t-actions");
+      act.append(...orderControls(cfg, entries, i));
+    }
+    if (act) box.append(act);
     list.append(box);
-  }
+  });
+}
+
+// Кнопки «📌 Закрепить», «↑», «↓» под карточкой доп. сведений. Двигают только внутри своей группы
+// (закреплённые / обычные). После записи в базу список перерисовывается из кеша, без перезагрузки.
+function orderControls(cfg, entries, i) {
+  const e = entries[i];
+  const ref = (x) => doc(db, "characters", state.id, cfg.sub, x.id);
+  const redraw = () => initEntries(cfg);
+  const fail = (err) => alert("Не удалось: " + err.message);
+
+  const pin = el("a", "muted", e.pinned ? "Открепить" : "📌 Закрепить");
+  pin.onclick = async () => {
+    try {
+      await updateDoc(ref(e), { pinned: !e.pinned });
+      e.pinned = !e.pinned;
+      redraw();
+    } catch (err) { fail(err); }
+  };
+
+  // Поменять местами с соседом: обмениваемся ключами порядка (две записи одним пакетом)
+  const move = async (dir) => {
+    const other = entries[i + dir];
+    let a = sortKey(e), b = sortKey(other);
+    if (a === b) b = a + dir;   // одинаковое время создания — просто сдвигаем на единицу
+    try {
+      const batch = writeBatch(db);
+      batch.update(ref(e), { order: b });
+      batch.update(ref(other), { order: a });
+      await batch.commit();
+      e.order = b; other.order = a;
+      redraw();
+    } catch (err) { fail(err); }
+  };
+  const arrow = (text, title, dir) => {
+    const n = entries[i + dir];
+    if (!n || !!n.pinned !== !!e.pinned) return null;   // край списка или граница групп
+    const a = el("a", "muted", text);
+    a.title = title;
+    a.onclick = () => move(dir);
+    return a;
+  };
+
+  return [pin, arrow("↑", "Выше", -1), arrow("↓", "Ниже", 1)].filter(Boolean);
 }

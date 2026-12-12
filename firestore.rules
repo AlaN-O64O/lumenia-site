@@ -348,6 +348,12 @@ service cloud.firestore {
         && request.resource.data.kind in ['fact', 'headcanon', 'note', 'other']
         && request.resource.data.html.size() <= 100000
         && request.resource.data.title.size() <= 150
+      ) || (
+        // Порядок и закреп: владелец персонажа — у любой записи своего персонажа, текст не трогается
+        request.auth != null && isOwner(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['order', 'pinned'])
+        && (!('order' in request.resource.data) || request.resource.data.order is number)
+        && (!('pinned' in request.resource.data) || request.resource.data.pinned is bool)
       );
     }
 

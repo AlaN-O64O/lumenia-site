@@ -24,6 +24,9 @@
   100% { opacity: 0;  transform: translateY(-38px); }
 }
 
+/* ── Небо страницы: вместо обычных обоев (звёзды, луна, сияние) — тёмно-розовый фон ── */
+body.v-thirst-page #sky { display: none; }   /* сам фон собирается из palette в реестре (bg и glow) */
+
 /* ── Фон: розовое море на 2/3 экрана. Видно, когда на странице включена эта версия ── */
 #thirst-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1s; }
 body.v-thirst-page #thirst-fx { opacity: 1; }
@@ -89,6 +92,19 @@ body.v-thirst-page .th-sea { transform: none; animation: th-fill 3.2s cubic-bezi
   to   { transform: translate(8vw, -3vh); opacity: 1; }
 }
 
+/* ── Лёгкая розовая дымка поверх всей страницы. Ниже шапки и окон, клики проходят насквозь ── */
+#thirst-haze { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1.6s; }
+body.v-thirst-page #thirst-haze { opacity: 1; }
+#thirst-haze u {
+  position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.6; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,190,222,.09), transparent);
+  animation: th-haze var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
+}
+@keyframes th-haze {
+  from { transform: translate(-8vw, 3vh) scale(.9); opacity: .55; }
+  to   { transform: translate(10vw, -4vh) scale(1.1); opacity: 1; }
+}
+
 /* ── Список богов: розовая жидкость плещется внизу карточки ── */
 .god.v-thirst, .god-card.v-thirst { position: relative; isolation: isolate; overflow: hidden; }
 .god.v-thirst::before, .god-card.v-thirst::before {
@@ -99,7 +115,7 @@ body.v-thirst-page .th-sea { transform: none; animation: th-fill 3.2s cubic-bezi
 @keyframes th-glass { from { opacity: .5; transform: translateY(6%); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .th-sea, .th-bob, .th-wave, .th-body i, .th-mist u, .thirst-btn *,
+  .th-sea, .th-bob, .th-wave, .th-body i, .th-mist u, #thirst-haze u, .thirst-btn *,
   .god.v-thirst::before, .god-card.v-thirst::before { animation: none !important; transition: none !important; }
   .th-body i { display: none; }
 }

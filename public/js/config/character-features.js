@@ -104,7 +104,7 @@ export const VERSIONS = [
     button: { className: "thirst-btn", html: THIRST_BUTTON_HTML, color: "#ff5fa2" },
     mount: mountThirst,
     palette: {
-      accent: "#ff5fa2", bg: "#12060f", glow: "#3d0f2c", panel: "#1f0b1a",
+      accent: "#ff5fa2", bg: "#3a0f2b", glow: "#6e2154", panel: "#1f0b1a",
       text: "#fde8f2", muted: "#d59cba", line: "#7a2a57"
     },
     texts: { hintOn: "Вернуть обычный вид", hintOff: "Налить до краёв" },

@@ -138,6 +138,14 @@ export function applyPageTheme(pageEl, kind) {
     document.body.classList.toggle(v.cls + "-page", v.id === kind);
   }
 }
+// Редактор записи версии (лор, отношения, доп. сведения, анкета): та же тема и фон, что на странице персонажа,
+// чтобы при выборе цвета текста было видно, как он будет читаться. kind "" — обычная версия, ничего не меняем.
+export function applyEditorTheme(kind) {
+  const v = byId.get(kind);
+  if (!v) return;
+  document.body.classList.add(v.cls + "-page", "ver-edit");
+  if (v.mount) v.mount();
+}
 // Подключить фоновые украшения всех версий, которые есть у персонажа (трещины, пламя…)
 export function mountVersionFx(c) {
   for (const id of versionsOf(c)) {

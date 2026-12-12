@@ -8,7 +8,7 @@ import { BASE_FIELDS, buildFields, readFields } from "../lib/character-fields.js
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
-import { parseVer, dataOf } from "../versions/engine.js";
+import { parseVer, dataOf, applyEditorTheme } from "../versions/engine.js";
 import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
@@ -41,6 +41,7 @@ if (!isOwner) {
 
   const reqVersion = parseVer(params.get("v")) || "normal";   // "normal" — обычная анкета
   const isNormal = reqVersion === "normal";
+  if (!isNormal) applyEditorTheme(reqVersion);
   $("heading").textContent = (isNormal ? "Правка персонажа" : "Правка анкеты") + " · " + ch.name;
 
   // Короткие поля правятся только у обычной анкеты (у версий предлагается правка анкеты)

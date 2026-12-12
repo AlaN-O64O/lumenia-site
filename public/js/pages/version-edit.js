@@ -9,7 +9,7 @@ import { loadFonts } from "../lib/fonts.js";
 import { buildFields, readFields } from "../lib/character-fields.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { ANKETA_TEMPLATE } from "../config/anketa-template.js";
-import { versionList, getVersion, dataOf, fieldKey, appliesTo, canEditVersion } from "../versions/engine.js";
+import { versionList, getVersion, dataOf, fieldKey, appliesTo, canEditVersion, applyEditorTheme } from "../versions/engine.js";
 import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
@@ -55,6 +55,7 @@ if (!canEditVersion(V, me, data)) {
   $("noApply").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
+  applyEditorTheme(MODE);   // фоновые украшения версии (осколки, пламя…), как на странице персонажа
   const existing = dataOf(data, MODE);
   const inf = existing || {};
   $("heading").textContent = (existing ? T.heading : T.headingNew) + data.name;

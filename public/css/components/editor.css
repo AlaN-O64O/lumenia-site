@@ -24,3 +24,8 @@
   background: var(--panel); border-left: 3px solid var(--accent);
   color: var(--muted); font-size: 14px;
 }
+
+/* Редактор записи версии (applyEditorTheme в versions/engine.js): поле текста как карточка записи
+   на странице персонажа, и поверх фоновых украшений версии */
+body.ver-edit main { position: relative; z-index: 1; }
+body.ver-edit .ql-container.ql-snow { background: linear-gradient(135deg, var(--panel), var(--bg)); }

@@ -6,7 +6,7 @@ import { $ } from "../lib/dom.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
-import { parseVer, entryFlag } from "../versions/engine.js";
+import { parseVer, entryFlag, entryVer, applyEditorTheme } from "../versions/engine.js";
 import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
@@ -42,6 +42,7 @@ if (!allowed) {
   $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
+  applyEditorTheme(entry ? entryVer(entry) : entryVersion);
   $("heading").textContent = (entryId ? "Правка записи" : "Новая запись") + " · " + ch.name;
   $("title").value = entry ? entry.title || "" : "";
 

@@ -7,7 +7,7 @@ import { $ } from "../lib/dom.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
-import { parseVer, entryFlag, versionsOf, versionOf, getVersion, forcedOf } from "../versions/engine.js";
+import { parseVer, entryFlag, entryVer, versionsOf, versionOf, getVersion, forcedOf, applyEditorTheme } from "../versions/engine.js";
 import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
@@ -46,6 +46,7 @@ if (!allowed) {
   $("denied").classList.remove("hidden");
 } else {
   $("editor").classList.remove("hidden");
+  applyEditorTheme(entry ? entryVer(entry) : entryVersion);
   $("heading").textContent = (relId ? "Правка отношений" : "Новые отношения") + " · " + ch.name;
   $("hint").textContent = relId
     ? "Если ты не играешь адресатом, после правки отношения снова уйдут на ответ его владельцу."

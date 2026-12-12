@@ -95,9 +95,15 @@ body.v-thirst-page .th-sea { transform: none; animation: th-fill 3.2s cubic-bezi
 /* ── Лёгкая розовая дымка поверх всей страницы. Ниже шапки и окон, клики проходят насквозь ── */
 #thirst-haze { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1.6s; }
 body.v-thirst-page #thirst-haze { opacity: 1; }
+#thirst-haze::before {   /* сплошная пелена: вся страница в тумане, гуще к краям экрана */
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 50%, rgba(255,185,220,.07) 40%, rgba(255,185,220,.16) 100%),
+    rgba(255,185,220,.05);
+}
 #thirst-haze u {
   position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.6; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255,190,222,.15), transparent);
+  background: radial-gradient(closest-side, rgba(255,190,222,.2), transparent);
   animation: th-haze var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
 }
 @keyframes th-haze {

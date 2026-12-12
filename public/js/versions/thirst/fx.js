@@ -24,7 +24,7 @@ export function mountThirst() {
 
   // Пузырьки: всплывают со дна до поверхности
   let bubbles = "";
-  const n = fine ? 28 : 12;
+  const n = fine ? 50 : 22;
   for (let i = 0; i < n; i++) {
     bubbles += `<i style="--x:${r(1, 98)}%;--s:${r(4, 15)}px;--sw:${r(-24, 24)}px;--d:${r(6, 14)}s;--dl:-${r(0, 14)}s"></i>`;
   }
@@ -36,7 +36,7 @@ export function mountThirst() {
   const haze = document.createElement("div");
   haze.id = "thirst-haze";
   let hz = "";
-  for (let i = 0; i < (fine ? 8 : 5); i++) hz += `<u style="--x:${r(-20, 70)}%;--y:${r(-10, 80)}%;--w:${r(45, 80)}vw;--d:${r(22, 38)}s;--dl:-${r(0, 30)}s"></u>`;
+  for (let i = 0; i < (fine ? 10 : 6); i++) hz += `<u style="--x:${r(-20, 70)}%;--y:${r(-10, 80)}%;--w:${r(45, 80)}vw;--d:${r(22, 38)}s;--dl:-${r(0, 30)}s"></u>`;
   haze.innerHTML = hz;
   document.body.append(haze);
 }

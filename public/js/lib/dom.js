@@ -30,19 +30,44 @@ const STAR_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7z" ' +
   'fill="#a855f7" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
-// Корона у админов, плюс фиолетовая звёздочка справа внизу у админов Premium
+// ❄ Зимние замены (когда в js/core/season.js включена зима): новогодний колпак и ледяная снежинка.
+// Колпак в той же рамке 24×18, что и корона, чтобы садился на аватарку так же.
+const HAT_SVG =
+  '<svg viewBox="0 0 24 18" aria-hidden="true">' +
+  '<path d="M3.2 13.6C4 8.4 7.6 3.4 13.4 2.3c3.6-.7 6.6.9 7.5 3.9.3 1-.4 1.5-1.1 1-1.3-.9-2.6-.7-3.3.5' +
+  '-.6 1.2-.2 3.4 1.6 5.9z" fill="#d7263d" stroke="#7a0f1e" stroke-width="1" stroke-linejoin="round"/>' +
+  '<path d="M13.4 2.3c3.6-.7 6.6.9 7.5 3.9.3 1-.4 1.5-1.1 1-1.3-.9-2.6-.7-3.3.5-.6 1.2-.2 3.4 1.6 5.9h-3.4' +
+  'c-1.3-2.6-1.6-5.2-.9-7.4.5-1.6 1.4-2.8 2.4-3.4" fill="#a3142b"/>' +
+  '<path d="M6 11.2c1-3.6 3.4-6.6 6.6-7.8" fill="none" stroke="#ff7a8a" stroke-width=".9" stroke-linecap="round" opacity=".7"/>' +
+  '<rect x="1.6" y="12.6" width="20.2" height="4.6" rx="2.3" fill="#fbfdff" stroke="#9fb3cc" stroke-width=".9"/>' +
+  '<path d="M4 14.2h.01M7 15.4h.01M10.2 14.1h.01M13.4 15.5h.01M16.6 14.2h.01M19.4 15.3h.01" ' +
+  'stroke="#d5e2f1" stroke-width="1.3" stroke-linecap="round"/>' +
+  '<circle cx="20.6" cy="8.1" r="2.5" fill="#fbfdff" stroke="#9fb3cc" stroke-width=".9"/>' +
+  '<circle cx="19.9" cy="7.4" r=".8" fill="#fff"/></svg>';
+const FLAKE_ARM = '<path d="M12 12V2.6M9.6 4.9 12 7.3l2.4-2.4M10.3 8.6 12 10.3l1.7-1.7"/>';
+const FLAKE_ARMS = [0, 60, 120, 180, 240, 300]
+  .map((a) => '<g transform="rotate(' + a + ' 12 12)">' + FLAKE_ARM + "</g>").join("");
+const SNOWFLAKE_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+  '<g stroke="#fff" stroke-width="3.6">' + FLAKE_ARMS + "</g>" +
+  '<g stroke="#5aa9ff" stroke-width="1.7">' + FLAKE_ARMS + "</g>" +
+  '<circle cx="12" cy="12" r="1.9" fill="#e9f5ff" stroke="#5aa9ff" stroke-width="1.1"/></svg>';
+const isWinter = () => document.documentElement.classList.contains("winter");
+
+// Корона у админов, плюс фиолетовая звёздочка справа внизу у админов Premium (зимой — колпак и снежинка)
 export function addRoleBadge(ava, role) {
   if (!ava || (role !== "admin" && role !== "admin_premium")) return ava;
+  const winter = isWinter();
   ava.classList.add("has-role");
   const crown = document.createElement("span");
-  crown.className = "role-crown";
+  crown.className = "role-crown" + (winter ? " role-hat" : "");
   crown.title = role === "admin_premium" ? "Админ Premium" : "Админ";
-  crown.innerHTML = CROWN_SVG;
+  crown.innerHTML = winter ? HAT_SVG : CROWN_SVG;
   ava.append(crown);
   if (role === "admin_premium") {
     const star = document.createElement("span");
-    star.className = "role-star";
-    star.innerHTML = STAR_SVG;
+    star.className = "role-star" + (winter ? " role-flake" : "");
+    star.innerHTML = winter ? SNOWFLAKE_SVG : STAR_SVG;
     ava.append(star);
   }
   return ava;

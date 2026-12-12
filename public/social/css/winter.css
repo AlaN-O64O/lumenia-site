@@ -1,0 +1,84 @@
+/* ══════════════════════════════════════════════════════════════════════
+   ❄ Цвитор зимой: лёд и кристаллы, без снегопада. Выключатель общий с основным сайтом — js/core/season.js.
+   Всё ниже работает только при html.winter. Фон, иней на постах и снежинки при лайке строит social/js/winter.js.
+   ══════════════════════════════════════════════════════════════════════ */
+
+html.winter {
+  --bg: #080d19;
+  --panel: rgba(17, 26, 46, .72);
+  --panel-solid: #111a2e;
+  --panel-hover: rgba(30, 44, 74, .8);
+  --card-line: rgba(130, 170, 230, .22);
+  --ice-border: linear-gradient(155deg, rgba(225, 242, 255, .6) 0%, rgba(120, 170, 240, .16) 30%,
+                rgba(205, 232, 255, .42) 52%, rgba(100, 150, 225, .14) 76%, rgba(220, 240, 255, .45) 100%);
+}
+
+/* ───── Фон: ледяное свечение, иней из углов, кристаллы ───── */
+#socWinter { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#socWinter .sw-glow {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(90% 55% at 50% 115%, rgba(70, 140, 230, .26), transparent 65%),
+    radial-gradient(60% 45% at 0% 0%, rgba(110, 160, 255, .12), transparent 70%),
+    radial-gradient(60% 45% at 100% 20%, rgba(150, 120, 255, .10), transparent 70%);
+}
+#socWinter .sw-fc { position: absolute; width: clamp(140px, 24vw, 330px); aspect-ratio: 1; opacity: .5; }
+#socWinter .sw-fc svg, .sw-frost .sw-fc svg { display: block; width: 100%; height: 100%; }
+.sw-tl { top: 0; left: 0; }
+.sw-tr { top: 0; right: 0; transform: scaleX(-1); }
+.sw-bl { bottom: 0; left: 0; transform: scaleY(-1); }
+.sw-br { bottom: 0; right: 0; transform: scale(-1); }
+
+#socWinter .sw-x {
+  position: absolute; aspect-ratio: 1; opacity: var(--o); translate: -50% -50%;
+  filter: blur(var(--b)) drop-shadow(0 0 12px rgba(110, 185, 255, .85)) drop-shadow(0 0 30px rgba(90, 150, 255, .35));
+  animation: sw-float var(--t) ease-in-out var(--dl) infinite alternate;
+}
+#socWinter .sw-xi { width: 100%; height: 100%; animation: sw-spin var(--sp) linear var(--dir) infinite; }
+#socWinter .sw-xi svg { display: block; width: 100%; height: 100%; }
+@keyframes sw-float { to { transform: translate(var(--dx), var(--dy)); } }
+@keyframes sw-spin { to { transform: rotate(360deg); } }
+
+/* ───── Матовый лёд: посты, карточки, шапка, боковая панель ───── */
+html.winter .soc-card {
+  position: relative;
+  border-color: transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--ice-border) border-box;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: inset 0 0 26px rgba(140, 190, 255, .08), 0 10px 28px rgba(0, 0, 0, .28);
+}
+html.winter .soc-post:hover { border-color: transparent; box-shadow: inset 0 0 30px rgba(150, 200, 255, .13), 0 10px 30px rgba(0, 0, 0, .3), 0 0 18px rgba(130, 185, 255, .14); }
+
+.sw-frost { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+.sw-frost .sw-fc { position: absolute; opacity: .55; }
+.sw-sheen {
+  position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(220, 240, 255, .09) 47%, rgba(255, 255, 255, .03) 52%, transparent 62%);
+  transform: translateX(-110%); transition: transform 1.2s cubic-bezier(.3, .6, .3, 1);
+}
+html.winter .soc-post:hover .sw-sheen { transform: translateX(110%); }
+html.winter .soc-post > :not(.sw-frost) { position: relative; z-index: 1; }
+
+html.winter .soc-top {
+  background: rgba(8, 14, 28, .72);
+  border-bottom-color: rgba(170, 210, 255, .22);
+  box-shadow: 0 1px 0 rgba(220, 240, 255, .06), 0 6px 22px rgba(60, 120, 210, .08);
+}
+html.winter .soc-side {
+  background: rgba(12, 20, 38, .7);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-right-color: rgba(170, 210, 255, .18);
+}
+html.winter .soc-tabs { background: var(--panel); border-color: rgba(170, 210, 255, .2); }
+html.winter input:not([type="checkbox"]):not([type="file"]), html.winter textarea {
+  background: rgba(8, 14, 28, .7); border-color: rgba(150, 190, 245, .24);
+}
+
+/* ───── Снежинки при лайке ───── */
+#swBurst { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
+#swBurst i { position: absolute; line-height: 0; filter: drop-shadow(0 0 4px rgba(170, 215, 255, .95)); }
+#swBurst i svg { display: block; width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  #socWinter .sw-x, #socWinter .sw-xi { animation: none; }
+}

@@ -7,6 +7,7 @@ const KEY = "lumenia_world";
 const root = document.documentElement;
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+const winter = () => root.classList.contains("winter");   // ❄ зимнее оформление (js/core/season.js)
 
 export const savedWorld = () => {
   try { return localStorage.getItem(KEY) === "human" ? "human" : "gods"; } catch (e) { return "gods"; }
@@ -15,12 +16,14 @@ export const saveWorld = (w) => { try { localStorage.setItem(KEY, w); } catch (e
 
 // Силуэт города: высоты плавно гуляют, у высоких домов антенны, окна — сеткой
 function cityRects({ minH, maxH, wMin, wMax, lit }) {
+  const snowy = winter();   // зимой на крышах снег
   let x = -10, ht = (minH + maxH) / 2, h = "";
   while (x < 1210) {
     const w = Math.floor(wMin + Math.random() * (wMax - wMin));
     ht = Math.min(maxH, Math.max(minH, ht + (Math.random() - 0.5) * (maxH - minH) * 0.9));
     const top = Math.floor(160 - ht);
     h += `<rect x="${x}" y="${top}" width="${w}" height="${Math.floor(ht) + 2}"/>`;
+    if (snowy) h += `<rect class="sn" x="${x - 1}" y="${top - 2.5}" width="${w + 2}" height="${3 + Math.random() * 2}" rx="1.6"/>`;
     if (ht > maxH * 0.75 && Math.random() < 0.5) h += `<rect x="${x + Math.floor(w / 2) - 1}" y="${top - 12}" width="2" height="12"/>`;
     if (lit) {
       for (let wx = x + 4; wx + 5 < x + w - 2; wx += 8) {
@@ -61,6 +64,7 @@ export function mountWorldScene() {
     '<svg class="wf-hill wf-hill-f" viewBox="0 0 1200 200" preserveAspectRatio="none"><path fill="url(#wfHillF)" d="' + HILL_F + 'V200H0Z"/><path class="wf-rim" d="' + HILL_F + '"/></svg>' +
     '<div class="wf-motes">' + motes + '</div>';
   document.body.prepend(fx);
+  if (winter()) addWinterTrees(fx);
 
   // лёгкие полосы ветра: только для ощущения скорости во время перехода
   const st = document.createElement("div");
@@ -70,6 +74,39 @@ export function mountWorldScene() {
   for (let i = 0; i < 10; i++) s += `<i style="--x:${r(2, 98)}%;--h:${r(14, 30)}vh;--d:${r(0.6, 1)}s;--dl:${r(0, 0.5)}s"></i>`;
   st.innerHTML = s;
   fx.after(st);
+}
+
+// ❄ Зимой — заснеженные ёлки на холмах. Ставим их ровно на линию холма: берём точки кривой холма
+// (холм растянут на весь экран, а ёлки нет — поэтому они отдельные, со своим размером, и не искажаются).
+const TREE =
+  '<svg viewBox="0 0 40 64" aria-hidden="true"><rect class="tr-t" x="17.5" y="52" width="5" height="12"/>' +
+  '<path class="tr-n" d="M20 2 31 20H26L36 34H29L40 52H0L11 34H4L14 20H9z"/>' +
+  '<path class="tr-s" d="M20 2 26 11.5 22 10 18 12 14 10zM9 20H14L18 22 22 20.5 26 22 31 20 28 24 22 23.4 16 25 11 23.4z' +
+  'M4 34H11L16 36.5 21 34.6 27 37 36 34 32 38.4 25 37.6 18 39.4 9 37.8zM0 52H40L36 55 27 53.8 19 56 9 54 3 55z"/></svg>';
+
+function addWinterTrees(fx) {
+  const ns = "http://www.w3.org/2000/svg";
+  const probe = document.createElementNS(ns, "svg");
+  probe.setAttribute("style", "position:absolute;width:0;height:0");
+  document.body.append(probe);
+  const box = document.createElement("div");
+  box.className = "wf-trees";
+  let h = "";
+  [[HILL_B, 40, 13, "back"], [HILL_F, 26, 7, "front"]].forEach(([d, vh, n, cls]) => {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    probe.append(path);
+    const len = path.getTotalLength();
+    for (let i = 0; i < n; i++) {
+      const pt = path.getPointAtLength(len * ((i + 0.2 + Math.random() * 0.6) / n));
+      const bottom = ((200 - pt.y) / 200) * vh;                     // высота линии холма над низом экрана, в vh
+      const size = cls === "front" ? r(44, 70) : r(22, 40);
+      h += `<i class="${cls}" style="left:${(pt.x / 12).toFixed(2)}%;bottom:calc(${bottom.toFixed(2)}vh - ${(size * 0.12).toFixed(1)}px);width:${size}px">${TREE}</i>`;
+    }
+  });
+  probe.remove();
+  box.innerHTML = h;
+  fx.querySelector(".wf-hill-f").before(box);    // между дальним и ближним холмом: передние ёлки перекроет ближний холм
 }
 
 // Перейти в мир w ("gods" | "human"). animate — показать переход.

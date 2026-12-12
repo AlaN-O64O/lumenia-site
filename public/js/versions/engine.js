@@ -137,13 +137,14 @@ export function applyPageTheme(pageEl, kind) {
     pageEl.classList.toggle(v.cls, v.id === kind);
     document.body.classList.toggle(v.cls + "-page", v.id === kind);
   }
+  document.body.classList.toggle("ver-page", !!kind);   // общий признак «открыта версия» (по нему, например, прячется зимний снег)
 }
 // Редактор записи версии (лор, отношения, доп. сведения, анкета): та же тема и фон, что на странице персонажа,
 // чтобы при выборе цвета текста было видно, как он будет читаться. kind "" — обычная версия, ничего не меняем.
 export function applyEditorTheme(kind) {
   const v = byId.get(kind);
   if (!v) return;
-  document.body.classList.add(v.cls + "-page", "ver-edit");
+  document.body.classList.add(v.cls + "-page", "ver-edit", "ver-page");
   if (v.mount) v.mount();
 }
 // Подключить фоновые украшения всех версий, которые есть у персонажа (трещины, пламя…)

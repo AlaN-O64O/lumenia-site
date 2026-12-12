@@ -9,6 +9,8 @@ import {
 } from "../versions/engine.js";
 import { hasHuman, humanOf } from "../lib/human.js";
 import { setWorld, savedWorld, saveWorld } from "../lib/world-scene.js";
+// ❄ зимой карточки ледяные и со снегом (выключатель — js/core/season.js); модуль грузится только зимой
+const winter = document.documentElement.classList.contains("winter") ? await import("../effects/winter-cards.js") : null;
 
 const list = $("list");
 let gods = [];
@@ -107,6 +109,7 @@ function makeRow(g) {
     }
   });
   if (sw) row.append(sw);
+  if (winter) winter.winterize(row, g.id, "row");
   return row;
 }
 
@@ -154,6 +157,7 @@ function makeCard(g) {
   if (sw) info.append(sw);
 
   card.append(pic, info, pinButton(g));
+  if (winter) winter.winterize(card, g.id, "card");
   return card;
 }
 
@@ -173,6 +177,7 @@ function makeHumanRow(g) {
   text.append(...textBlock(h));
   link.append(ava, text);
   row.append(link, pinButton(g));
+  if (winter) winter.winterize(row, g.id + ":human", "row");
   return row;
 }
 
@@ -194,6 +199,7 @@ function makeHumanCard(g) {
   link.append(...textBlock(h));
   info.append(link);
   card.append(pic, info, pinButton(g));
+  if (winter) winter.winterize(card, g.id + ":human", "card");
   return card;
 }
 

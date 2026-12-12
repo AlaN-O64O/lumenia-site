@@ -88,7 +88,7 @@
   }
   function populate() {
     var area = W * H;
-    var total = Math.round(Math.min(W < 700 ? 50 : 100, area / 15000));   // снег лёгкий, фоном
+    var total = Math.round(Math.min(W < 700 ? 50 : 100, area / 15000) * cut);   // снег лёгкий, фоном
     flakes = [];
     LAYERS.forEach(function (layer, L) {
       var n = Math.round(total * layer.share);
@@ -97,7 +97,7 @@
   }
 
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = 1;   // снежинки мягкие, чёткость экрана им не нужна, а рисовать в 4 раза меньше точек
     var nw = window.innerWidth, nh = window.innerHeight;
     var grew = Math.abs(nw - W) > 80 || !flakes.length;   // на телефоне высота «прыгает» от адресной строки — не пересоздаём
     W = nw; H = nh;
@@ -106,9 +106,26 @@
     if (grew) populate();
   }
 
+  // ───── страховка для слабых устройств ─────
+  // Снег сам следит, успевает ли браузер рисовать. Если кадры долгие (меньше ~35 в секунду),
+  // снежинок становится вдвое меньше; если и это не помогло два раза подряд — снег выключается совсем.
+  var cut = 1, slowSum = 0, slowN = 0, warm = 0;
+  function watch(raw) {
+    if (warm < 90) { warm++; return; }            // первые полторы секунды страница ещё грузится — не считаем
+    slowSum += raw; slowN++;
+    if (slowN < 120) return;
+    var avg = slowSum / slowN;
+    slowSum = 0; slowN = 0;
+    if (avg < 28) return;
+    if (cut <= 0.25) { stop(); canvas.remove(); off = true; return; }
+    cut /= 2;
+    flakes = flakes.filter(function (_, i) { return i % 2 === 0; });
+  }
+
   // ───── кадр ─────
   function frame(now) {
     if (!running) return;
+    if (now - last < 250) watch(now - last);       // долгие паузы (вкладка была скрыта) не в счёт
     var dt = Math.min((now - last) / 1000, 0.05);   // после паузы не телепортируем снежинки
     last = now; t += dt;
 
@@ -147,7 +164,8 @@
     requestAnimationFrame(frame);
   }
 
-  function start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
+  var off = false;
+  function start() { if (running || off) return; running = true; warm = 0; last = performance.now(); requestAnimationFrame(frame); }
   function stop() { running = false; }
 
   function init() {

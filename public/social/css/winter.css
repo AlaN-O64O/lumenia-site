@@ -23,7 +23,7 @@ html.winter {
     radial-gradient(60% 45% at 100% 20%, rgba(150, 120, 255, .10), transparent 70%);
 }
 #socWinter .sw-fc { position: absolute; width: clamp(140px, 24vw, 330px); aspect-ratio: 1; opacity: .5; }
-#socWinter .sw-fc svg, .sw-frost .sw-fc svg { display: block; width: 100%; height: 100%; }
+#socWinter .sw-fc img, .sw-frost .sw-fc img { display: block; width: 100%; height: 100%; }
 .sw-tl { top: 0; left: 0; }
 .sw-tr { top: 0; right: 0; transform: scaleX(-1); }
 .sw-bl { bottom: 0; left: 0; transform: scaleY(-1); }
@@ -31,11 +31,11 @@ html.winter {
 
 #socWinter .sw-x {
   position: absolute; aspect-ratio: 1; opacity: var(--o); translate: -50% -50%;
-  filter: blur(var(--b)) drop-shadow(0 0 12px rgba(110, 185, 255, .85)) drop-shadow(0 0 30px rgba(90, 150, 255, .35));
+  will-change: transform;
   animation: sw-float var(--t) ease-in-out var(--dl) infinite alternate;
 }
-#socWinter .sw-xi { width: 100%; height: 100%; animation: sw-spin var(--sp) linear var(--dir) infinite; }
-#socWinter .sw-xi svg { display: block; width: 100%; height: 100%; }
+#socWinter .sw-xi { width: 100%; height: 100%; will-change: transform; animation: sw-spin var(--sp) linear var(--dir) infinite; }
+#socWinter .sw-xi img { display: block; width: 100%; height: 100%; }
 @keyframes sw-float { to { transform: translate(var(--dx), var(--dy)); } }
 @keyframes sw-spin { to { transform: rotate(360deg); } }
 
@@ -44,7 +44,6 @@ html.winter .soc-card {
   position: relative;
   border-color: transparent;
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--ice-border) border-box;
-  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
   box-shadow: inset 0 0 26px rgba(140, 190, 255, .08), 0 10px 28px rgba(0, 0, 0, .28);
 }
 html.winter .soc-post:hover { border-color: transparent; box-shadow: inset 0 0 30px rgba(150, 200, 255, .13), 0 10px 30px rgba(0, 0, 0, .3), 0 0 18px rgba(130, 185, 255, .14); }
@@ -65,8 +64,7 @@ html.winter .soc-top {
   box-shadow: 0 1px 0 rgba(220, 240, 255, .06), 0 6px 22px rgba(60, 120, 210, .08);
 }
 html.winter .soc-side {
-  background: rgba(12, 20, 38, .7);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  background: rgba(12, 20, 38, .9);
   border-right-color: rgba(170, 210, 255, .18);
 }
 html.winter .soc-tabs { background: var(--panel); border-color: rgba(170, 210, 255, .2); }

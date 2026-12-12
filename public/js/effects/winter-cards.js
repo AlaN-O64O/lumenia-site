@@ -7,7 +7,10 @@
 //   • включили версию — снег сдувает (комочки разлетаются), лёд тает; вернули обычную — снег нападывает обратно
 // Вид — css/seasons/winter.css (раздел «Ледяные карточки»). Узоры — ./frost-gen.js.
 // ══════════════════════════════════════════════════════════════════════
-import { rng, frostCorner } from "./frost-gen.js";
+import { rng, frostCorner, svgImg, rimeURL } from "./frost-gen.js";
+
+// изморозь рисуется один раз на весь сайт
+document.documentElement.style.setProperty("--rime", rimeURL());
 
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let uid = 0;   // для уникальных id градиентов внутри SVG
@@ -99,19 +102,22 @@ function drift(seed, level, w, radius, k = 1) {
   let sparks = "";
   for (let i = 0; i < 3 + level * 2; i++) {
     const x = 10 + R() * (W - 20), t = top[Math.round(x / step)][1];
-    sparks += `<circle class="wn-spark" style="--d:${f1(R() * 4)}s" cx="${f1(x)}" cy="${f1(t + 1.5 + R() * 3)}" r="${f1(0.7 + R() * 0.7)}"/>`;
+    sparks += `<circle cx="${f1(x)}" cy="${f1(t + 1.5 + R() * 3)}" r="${f1(0.7 + R() * 0.7)}" fill-opacity="${f1(0.35 + R() * 0.65)}"/>`;
   }
 
   const outline = smoothPath(top) + smoothPath(bot, false) + "Z";
   const svg =
-    `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>` +
+    // тень под снегом — нарисована прямо в картинке (раньше CSS-фильтр пересчитывался при каждой отрисовке)
+    `<filter id="${id}b" x="-5%" y="-30%" width="110%" height="170%"><feGaussianBlur stdDeviation="2.2"/></filter>` +
     `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="${H}" gradientUnits="userSpaceOnUse">` +
     `<stop offset="0" stop-color="#ffffff"/><stop offset="${f1((y0 - 2) / H)}" stop-color="#f3f8fe"/>` +
     `<stop offset="${f1(Math.min(0.98, (y0 + L.under) / H))}" stop-color="#c3d8ef"/></linearGradient>` +
     `<linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf6ff" stop-opacity=".95"/>` +
     `<stop offset="1" stop-color="#9fcaf4" stop-opacity=".15"/></linearGradient></defs>` +
+    `<path d="${outline}" fill="#14305f" fill-opacity=".34" transform="translate(0 3)" filter="url(#${id}b)"/>` +
     `<g class="wn-icicles" fill="url(#${id}i)" stroke="#ffffff" stroke-opacity=".5" stroke-width=".6">${ice}</g>` +
-    `<path class="wn-body" d="${outline}" fill="url(#${id}s)"/>` +
+    `<path d="${outline}" fill="url(#${id}s)" stroke="#7aa0d2" stroke-opacity=".4" stroke-width=".8"/>` +
     `<path d="${smoothPath(top)}" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>` +
     `<g fill="#ffffff">${sparks}</g></svg>`;
   return { svg, top: y0, left: pad, height: H };
@@ -130,7 +136,7 @@ function frost(seed, ice, kind) {
     const base = row ? 46 : 70 + ice * 22;
     const size = Math.round(base * (0.8 + R() * 0.45));
     const svg = frostCorner(R, { reach: 130 + R() * 50, stems: 3 + Math.floor(R() * 3) + (ice > 2 ? 1 : 0), haze: 0.25 + ice * 0.12, px: row ? 0.8 : 1, fine: ice > 1 });
-    h += `<div class="wn-fc wn-${c}" style="width:${size}px;height:${size}px">${svg}</div>`;
+    h += `<div class="wn-fc wn-${c}" style="width:${size}px;height:${size}px">${svgImg(svg)}</div>`;
   }
   // трещинки во льду — у самых замёрзших
   if (!row && ice >= 2 && R() < (ice === 3 ? 0.85 : 0.35)) {
@@ -149,9 +155,9 @@ function frost(seed, ice, kind) {
         if (R() < 0.35) d += `M${f1(x)} ${f1(y)}l${f1(Math.cos(a + 0.9) * 9)} ${f1(Math.sin(a + 0.9) * 9)}M${f1(x)} ${f1(y)}`;
       }
     }
-    h += `<div class="wn-crack wn-${c}"><svg viewBox="0 0 120 120" aria-hidden="true">` +
+    h += `<div class="wn-crack wn-${c}">` + svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">` +
          `<path d="${d}" fill="none" stroke="#0a1a33" stroke-opacity=".35" stroke-width="2" transform="translate(.8 .8)"/>` +
-         `<path d="${d}" fill="none" stroke="#f2f9ff" stroke-opacity=".75" stroke-width="1"/></svg></div>`;
+         `<path d="${d}" fill="none" stroke="#f2f9ff" stroke-opacity=".75" stroke-width="1"/></svg>`) + `</div>`;
   }
   return `<div class="wn-rime"></div>${h}<div class="wn-sheen"></div>`;
 }
@@ -249,7 +255,7 @@ export function winterize(el, id, kind = "card") {
       lastW = w;
       const d = drift(seed, level, w, radius, kind === "row" ? 0.5 : 1);
       sn.style.cssText = `top:${-d.top}px;left:${-d.left}px;height:${d.height}px`;
-      sn.innerHTML = d.svg;
+      sn.innerHTML = svgImg(d.svg);
     }).observe(el);
   }
 

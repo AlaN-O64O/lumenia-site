@@ -99,3 +99,28 @@ export function crystal(R, { color = "#eaf6ff", stroke = 2.2 } = {}) {
 
 export const toURI = (svg) =>
   `url("data:image/svg+xml,${svg.replace(/"/g, "'").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
+
+// SVG → готовая картинка <img>. Браузер рисует картинку один раз и запоминает,
+// а «живой» SVG внутри страницы пересчитывает постоянно (на сотнях карточек это тормозит)
+export const svgImg = (svg, cls = "") =>
+  `<img alt="" draggable="false" decoding="async"${cls ? ` class="${cls}"` : ""} src="data:image/svg+xml,${encodeURIComponent(svg)}">`;
+
+// Изморозь (мелкие ледяные крупинки) — рисуется один раз на холсте и дальше используется как обычная картинка.
+// Раньше это был SVG-«шум» (feTurbulence), который браузер заново вычислял при каждой отрисовке.
+let rimeCache = "";
+export function rimeURL() {
+  if (rimeCache) return rimeCache;
+  const n = 160, c = document.createElement("canvas");
+  c.width = c.height = n;
+  const x = c.getContext("2d"), im = x.createImageData(n, n), R = rng("lumenia-rime");
+  const coarse = [];                                   // крупные пятна, чтобы крупинки лежали «кучками», как настоящий иней
+  for (let i = 0; i < 400; i++) coarse.push(R());
+  for (let y = 0; y < n; y++) for (let k = 0; k < n; k++) {
+    const v = R() * 0.7 + coarse[((y >> 3) % 20) * 20 + ((k >> 3) % 20)] * 0.3;
+    const o = (y * n + k) * 4;
+    im.data[o] = 237; im.data[o + 1] = 247; im.data[o + 2] = 255;
+    im.data[o + 3] = Math.max(0, Math.min(1, (v - 0.74) * 3.6)) * 255;
+  }
+  x.putImageData(im, 0, 0);
+  return (rimeCache = `url(${c.toDataURL()})`);
+}

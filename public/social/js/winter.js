@@ -5,7 +5,23 @@
 //   • лайк: из кнопки разлетаются снежинки
 // Вид — social/css/winter.css. Узоры — js/effects/frost-gen.js (общий с основным сайтом).
 // ══════════════════════════════════════════════════════════════════════
-import { rng, frostCorner, crystal } from "../../js/effects/frost-gen.js";
+import { rng, frostCorner, crystal, svgImg } from "../../js/effects/frost-gen.js";
+
+// Кристалл со свечением и размытием прямо внутри картинки. Раньше это делали CSS-фильтры на движущемся элементе,
+// и браузер пересчитывал их каждый кадр. Картинка рисуется один раз, а двигается уже готовой.
+function glowCrystal(svg, blurPx, size) {
+  const u = 200 / size;                                   // пикселей в одной единице рисунка
+  const inner = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300"><defs>` +
+    `<filter id="g" x="-50%" y="-50%" width="200%" height="200%">` +
+    `<feGaussianBlur in="SourceGraphic" stdDeviation="${(blurPx * u).toFixed(1)}" result="c"/>` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${(12 * u).toFixed(1)}" result="a"/>` +
+    `<feFlood flood-color="#6eb9ff" flood-opacity=".85"/><feComposite in2="a" operator="in" result="g1"/>` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${(30 * u).toFixed(1)}" result="b"/>` +
+    `<feFlood flood-color="#5a96ff" flood-opacity=".35"/><feComposite in2="b" operator="in" result="g2"/>` +
+    `<feMerge><feMergeNode in="g2"/><feMergeNode in="g1"/><feMergeNode in="c"/></feMerge></filter></defs>` +
+    `<g filter="url(#g)">${inner}</g></svg>`;
+}
 
 const root = document.documentElement;
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24,18 +40,19 @@ function background() {
   box.setAttribute("aria-hidden", "true");
   let h = '<div class="sw-glow"></div>';
   for (const c of ["tl", "tr", "bl", "br"]) {
-    h += `<div class="sw-fc sw-${c}">${frostCorner(R, { reach: 180, stems: 7, haze: 0.4, px: 1, fine: true })}</div>`;
+    h += `<div class="sw-fc sw-${c}">${svgImg(frostCorner(R, { reach: 180, stems: 7, haze: 0.4, px: 1, fine: true }))}</div>`;
   }
   // кристаллы: чем «дальше», тем меньше, бледнее и размытее
   const many = window.innerWidth < 700 ? 5 : 8;
   for (let i = 0; i < many; i++) {
     const depth = R();                                   // 0 — близко, 1 — далеко
     const size = Math.round(150 - depth * 95 + R() * 40);
-    const st = `left:${(i + 0.15 + R() * 0.7) / many * 100}%;top:${5 + R() * 85}%;width:${size}px;` +
-      `--b:${(depth * 4 + 0.5).toFixed(1)}px;--o:${(0.42 - depth * 0.24).toFixed(2)};` +
+    const blur = depth * 4 + 0.5;
+    const st = `left:${(i + 0.15 + R() * 0.7) / many * 100}%;top:${5 + R() * 85}%;width:${Math.round(size * 1.5)}px;` +
+      `--o:${(0.42 - depth * 0.24).toFixed(2)};` +
       `--t:${Math.round(26 + R() * 22)}s;--dl:-${Math.round(R() * 30)}s;--sp:${Math.round(70 + R() * 80)}s;` +
       `--dx:${Math.round((R() - 0.5) * 80)}px;--dy:${Math.round(-30 - R() * 60)}px;--dir:${R() < 0.5 ? "normal" : "reverse"}`;
-    h += `<div class="sw-x" style="${st}"><div class="sw-xi">${crystal(R, { color: "#c4e2ff", stroke: 2.6 + depth })}</div></div>`;
+    h += `<div class="sw-x" style="${st}"><div class="sw-xi">${svgImg(glowCrystal(crystal(R, { color: "#c4e2ff", stroke: 2.6 + depth }), blur, size))}</div></div>`;
   }
   box.innerHTML = h;     // только наши собственные SVG
   document.body.prepend(box);
@@ -45,7 +62,7 @@ function background() {
 function frostPosts() {
   const R = rng("cvitor-posts");
   const kinds = [];                                    // 6 заготовок узоров, посты берут их по очереди
-  for (let i = 0; i < 6; i++) kinds.push(frostCorner(R, { reach: 140 + R() * 40, stems: 3 + Math.floor(R() * 3), haze: 0.3, glow: false }));
+  for (let i = 0; i < 6; i++) kinds.push(svgImg(frostCorner(R, { reach: 140 + R() * 40, stems: 3 + Math.floor(R() * 3), haze: 0.3, glow: false })));
   const corners = ["tl", "tr", "br", "tl", "bl", "tr", "tl"];
   let n = 0;
   const dress = (post) => {

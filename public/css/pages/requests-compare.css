@@ -17,15 +17,21 @@
   color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
 }
 
-/* Компьютер: окно шире, прежняя слева, изменённая справа, листаются вместе */
+/* Компьютер: окно шире, прежняя слева, изменённая справа.
+   Каждая колонка листается сама по себе (своя полоса прокрутки), заголовок прилипает к её верху.
+   overscroll-behavior: долистал колонку до конца — окно целиком не поедет. */
 @media (min-width: 900px) {
   .modal-box.big:has(.compare) { width: min(1500px, 96vw); }
   .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .compare-col {
+    max-height: 72vh; overflow-y: auto; overscroll-behavior: contain;
+    padding-top: 0; min-width: 0;
+  }
   .compare-col + .compare-col { margin-top: 0; }
   .compare-col + .compare-col::before { content: none; }
   .compare-col h3 {
-    position: sticky; top: -24px; z-index: 2; margin: -12px -14px 12px; padding: 12px 14px 10px;
-    background: var(--panel-solid, var(--panel)); border-radius: 12px 12px 0 0; border-bottom: 1px solid currentColor;
+    position: sticky; top: 0; z-index: 2; margin: 0 -14px 12px; padding: 12px 14px 10px;
+    background: var(--panel-solid, var(--panel)); border-bottom: 1px solid currentColor;
   }
 }
 

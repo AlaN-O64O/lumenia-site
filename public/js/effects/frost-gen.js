@@ -124,3 +124,32 @@ export function rimeURL() {
   x.putImageData(im, 0, 0);
   return (rimeCache = `url(${c.toDataURL()})`);
 }
+
+// SVG → картинка из точек (растр). Сотни линий узора браузер рисует один раз здесь, на холсте,
+// а дальше показывает готовые точки: телефону при прокрутке это почти ничего не стоит.
+// Одинаковые узоры одного размера рисуются только один раз (кэш).
+const bmpCache = new Map();
+function toBitmap(svg, w, h) {
+  const key = w + "x" + h + svg;
+  if (bmpCache.has(key)) return bmpCache.get(key);
+  const p = new Promise((done) => {
+    const src = new Image();
+    src.onload = () => {
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(w * d); c.height = Math.ceil(h * d);
+      c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+      c.toBlob((b) => done(b ? URL.createObjectURL(b) : src.src));
+    };
+    src.onerror = () => done("");
+    src.src = "data:image/svg+xml," + encodeURIComponent(svg);
+  });
+  bmpCache.set(key, p);
+  return p;
+}
+export function bitmapImg(svg, w, h) {
+  const img = new Image(Math.round(w), Math.round(h));
+  img.alt = ""; img.draggable = false; img.decoding = "async";
+  toBitmap(svg, w, h).then((u) => { if (u) img.src = u; });
+  return img;
+}

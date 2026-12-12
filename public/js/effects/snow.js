@@ -109,7 +109,9 @@
   // ───── страховка для слабых устройств ─────
   // Снег сам следит, успевает ли браузер рисовать. Если кадры долгие (меньше ~35 в секунду),
   // снежинок становится вдвое меньше; если и это не помогло два раза подряд — снег выключается совсем.
-  var cut = 1, slowSum = 0, slowN = 0, warm = 0;
+  var cut = 1, slowSum = 0, slowN = 0, warm = 0, tick = 0, odd = 0;
+  // на телефоне снег рисуется 30 раз в секунду вместо 60: глазу почти незаметно, а работы вдвое меньше
+  var half = window.matchMedia("(pointer: coarse), (max-width: 700px)").matches;
   function watch(raw) {
     if (warm < 90) { warm++; return; }            // первые полторы секунды страница ещё грузится — не считаем
     slowSum += raw; slowN++;
@@ -125,7 +127,9 @@
   // ───── кадр ─────
   function frame(now) {
     if (!running) return;
-    if (now - last < 250) watch(now - last);       // долгие паузы (вкладка была скрыта) не в счёт
+    var raw = now - tick; tick = now;
+    if (raw < 250) watch(raw);                     // долгие паузы (вкладка была скрыта) не в счёт
+    if (half && (++odd & 1)) { requestAnimationFrame(frame); return; }   // телефон: рисуем через кадр
     var dt = Math.min((now - last) / 1000, 0.05);   // после паузы не телепортируем снежинки
     last = now; t += dt;
 
@@ -165,7 +169,7 @@
   }
 
   var off = false;
-  function start() { if (running || off) return; running = true; warm = 0; last = performance.now(); requestAnimationFrame(frame); }
+  function start() { if (running || off) return; running = true; warm = 0; last = tick = performance.now(); requestAnimationFrame(frame); }
   function stop() { running = false; }
 
   function init() {

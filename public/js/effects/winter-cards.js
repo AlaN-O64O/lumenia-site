@@ -7,7 +7,7 @@
 //   • включили версию — снег сдувает (комочки разлетаются), лёд тает; вернули обычную — снег нападывает обратно
 // Вид — css/seasons/winter.css (раздел «Ледяные карточки»). Узоры — ./frost-gen.js.
 // ══════════════════════════════════════════════════════════════════════
-import { rng, frostCorner, svgImg, rimeURL } from "./frost-gen.js";
+import { rng, frostCorner, bitmapImg, rimeURL } from "./frost-gen.js";
 
 // изморозь рисуется один раз на весь сайт
 document.documentElement.style.setProperty("--rime", rimeURL());
@@ -125,18 +125,39 @@ function drift(seed, level, w, radius, k = 1) {
 
 // ───── Лёд: морозные узоры в углах, трещинки ─────
 const CORNERS = ["tl", "tr", "bl", "br"];
+// Строки списка на телефоне берут иней из 8 общих заготовок: одинаковые узоры рисуются один раз,
+// а строки всё равно разные (у каждой свой набор углов, заготовок и размеров).
+const ROW_SIZES = [40, 48, 56];
+let rowKinds = null;
+function rowFrost(i) {
+  if (!rowKinds) {
+    const R = rng("lumenia-row-frost");
+    rowKinds = [];
+    for (let k = 0; k < 8; k++) rowKinds.push(frostCorner(R, { reach: 130 + R() * 50, stems: 3 + Math.floor(R() * 3), haze: 0.3, px: 0.8, fine: k % 2 === 1 }));
+  }
+  return rowKinds[i % rowKinds.length];
+}
+
+// frost() отдаёт разметку с пустыми местами data-b и список картинок для них (их дорисует fill())
 function frost(seed, ice, kind) {
   const R = rng(seed + ":ice");
+  const pics = [];
   const row = kind === "row";
   // сколько углов замёрзло: чем сильнее лёд, тем больше; верхние — чаще
   const order = R() < 0.5 ? ["tl", "tr", "br", "bl"] : ["tr", "tl", "bl", "br"];
   const count = row ? Math.min(2, ice) : Math.min(4, ice + (R() < 0.4 ? 1 : 0));
   let h = "";
   for (const c of order.slice(0, count)) {
-    const base = row ? 46 : 70 + ice * 22;
-    const size = Math.round(base * (0.8 + R() * 0.45));
-    const svg = frostCorner(R, { reach: 130 + R() * 50, stems: 3 + Math.floor(R() * 3) + (ice > 2 ? 1 : 0), haze: 0.25 + ice * 0.12, px: row ? 0.8 : 1, fine: ice > 1 });
-    h += `<div class="wn-fc wn-${c}" style="width:${size}px;height:${size}px">${svgImg(svg)}</div>`;
+    let size, svg;
+    if (row) {
+      size = ROW_SIZES[Math.floor(R() * 3)];
+      svg = rowFrost(Math.floor(R() * 8));
+    } else {
+      size = Math.round((70 + ice * 22) * (0.8 + R() * 0.45));
+      svg = frostCorner(R, { reach: 130 + R() * 50, stems: 3 + Math.floor(R() * 3) + (ice > 2 ? 1 : 0), haze: 0.25 + ice * 0.12, px: 1, fine: ice > 1 });
+    }
+    pics.push([svg, size, size]);
+    h += `<div class="wn-fc wn-${c}" style="width:${size}px;height:${size}px" data-b="${pics.length - 1}"></div>`;
   }
   // трещинки во льду — у самых замёрзших
   if (!row && ice >= 2 && R() < (ice === 3 ? 0.85 : 0.35)) {
@@ -155,11 +176,12 @@ function frost(seed, ice, kind) {
         if (R() < 0.35) d += `M${f1(x)} ${f1(y)}l${f1(Math.cos(a + 0.9) * 9)} ${f1(Math.sin(a + 0.9) * 9)}M${f1(x)} ${f1(y)}`;
       }
     }
-    h += `<div class="wn-crack wn-${c}">` + svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">` +
+    pics.push([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">` +
          `<path d="${d}" fill="none" stroke="#0a1a33" stroke-opacity=".35" stroke-width="2" transform="translate(.8 .8)"/>` +
-         `<path d="${d}" fill="none" stroke="#f2f9ff" stroke-opacity=".75" stroke-width="1"/></svg>`) + `</div>`;
+         `<path d="${d}" fill="none" stroke="#f2f9ff" stroke-opacity=".75" stroke-width="1"/></svg>`, 120, 120]);
+    h += `<div class="wn-crack wn-${c}" data-b="${pics.length - 1}"></div>`;
   }
-  return `<div class="wn-rime"></div>${h}<div class="wn-sheen"></div>`;
+  return { html: `<div class="wn-rime"></div>${h}<div class="wn-sheen"></div>`, pics };
 }
 
 // ───── Анимации снега при смене версии ─────
@@ -224,6 +246,21 @@ function snowIn(el) {
   }
 }
 
+// Узоры и сугроб готовятся только когда карточка близко к экрану (за 400px), а не все сразу при загрузке:
+// иначе на телефоне первые секунды всё подвисает.
+let near = null;
+function whenNear(el, fn) {
+  if (!("IntersectionObserver" in window)) return fn();
+  if (!near) near = new IntersectionObserver((list) => list.forEach((e) => {
+    if (!e.isIntersecting) return;
+    near.unobserve(e.target);
+    const go = e.target._wnNear; delete e.target._wnNear;
+    if (go) go();
+  }), { rootMargin: "400px 0px" });
+  el._wnNear = fn;
+  near.observe(el);
+}
+
 // ───── Главное ─────
 export function winterize(el, id, kind = "card") {
   if (!el || el.dataset.winter) return;
@@ -238,7 +275,12 @@ export function winterize(el, id, kind = "card") {
   const fr = document.createElement("div");
   fr.className = "wn-frost";
   fr.setAttribute("aria-hidden", "true");
-  fr.innerHTML = frost(seed, ice, kind);     // только наши собственные SVG, без пользовательских данных
+  const f = frost(seed, ice, kind);
+  fr.innerHTML = f.html;     // только наша собственная разметка, без пользовательских данных
+  const fill = () => fr.querySelectorAll("[data-b]").forEach((box) => {
+    const [svg, w, h] = f.pics[+box.dataset.b];
+    box.append(bitmapImg(svg, w, h));
+  });
   el.append(fr);
 
   if (level) {
@@ -249,15 +291,16 @@ export function winterize(el, id, kind = "card") {
     const radius = kind === "row" ? 14 : 28;
     let lastW = 0;
     // ширина известна только когда карточка на странице; при смене ширины сугроб строится заново под неё
-    new ResizeObserver(() => {
+    const grow = () => new ResizeObserver(() => {
       const w = Math.round(el.offsetWidth);
       if (!w || w === lastW) return;
       lastW = w;
       const d = drift(seed, level, w, radius, kind === "row" ? 0.5 : 1);
       sn.style.cssText = `top:${-d.top}px;left:${-d.left}px;height:${d.height}px`;
-      sn.innerHTML = svgImg(d.svg);
+      sn.replaceChildren(bitmapImg(d.svg, w + d.left * 2, d.height));
     }).observe(el);
-  }
+    whenNear(el, () => { fill(); grow(); });
+  } else whenNear(el, fill);
 
   // следим за переключением версий: класс ver-on появляется — снег сдувает, исчезает — снег нападывает
   let on = el.classList.contains("ver-on");

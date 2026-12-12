@@ -97,7 +97,7 @@ body.v-thirst-page .th-sea { transform: none; animation: th-fill 3.2s cubic-bezi
 body.v-thirst-page #thirst-haze { opacity: 1; }
 #thirst-haze u {
   position: absolute; left: var(--x); top: var(--y); width: var(--w); aspect-ratio: 1.6; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255,190,222,.09), transparent);
+  background: radial-gradient(closest-side, rgba(255,190,222,.15), transparent);
   animation: th-haze var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
 }
 @keyframes th-haze {

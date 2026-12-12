@@ -86,9 +86,30 @@ export async function setWorld(w, { animate = false } = {}) {
   root.classList.remove("wf-moving", "wf-down", "wf-up");
 }
 
-// Со страницы бога: сыграть переход, потом открыть ссылку
-export async function goWorld(w, href) {
+// Со страницы бога: содержимое уходит, фон едет, потом открывается ссылка.
+// content — что увести (его дети улетают, как карточки в списке); onHidden — вызвать, когда содержимое уже скрылось.
+// Новая страница узнаёт из sessionStorage, что пришли переходом, и проигрывает появление (playWorldArrival).
+const ARRIVE = "lumenia_world_arrive";
+export async function goWorld(w, href, { content = null, onHidden = null } = {}) {
+  const down = w === "human";
   saveWorld(w);
-  await setWorld(w, { animate: true });
+  try { sessionStorage.setItem(ARRIVE, down ? "drop" : "rise"); } catch (e) {}
+  const still = reduce();
+  if (content) content.classList.add(down ? "w-out-down" : "w-out-up");
+  const bg = setWorld(w, { animate: true });
+  await sleep(still ? 0 : 450);
+  if (onHidden) onHidden();
+  await bg;
+  // «Назад» в браузере может вернуть эту страницу из памяти уже с уехавшим содержимым — тогда просто перезагрузим
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); }, { once: true });
   location.href = href;
+}
+
+// На новой странице: если пришли переходом — содержимое появляется (сверху падает в людской мир, снизу всплывает в божественный)
+export function playWorldArrival(el) {
+  let how = "";
+  try { how = sessionStorage.getItem(ARRIVE) || ""; sessionStorage.removeItem(ARRIVE); } catch (e) {}
+  if (!how || reduce()) return;
+  el.classList.add(how === "drop" ? "w-in-drop" : "w-in-rise");
+  el.addEventListener("animationend", () => el.classList.remove("w-in-drop", "w-in-rise"), { once: true });
 }

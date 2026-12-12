@@ -20,9 +20,11 @@ import { showOwners } from "./owners.js";
 import { initComments } from "./comments.js";
 import { mountTgCopy } from "./tg-copy.js";
 import { hasHuman, humanOf, canEditHuman } from "../../lib/human.js";
-import { mountWorldScene, goWorld } from "../../lib/world-scene.js";
+import { mountWorldScene, goWorld, playWorldArrival } from "../../lib/world-scene.js";
 
 loadFonts();
+// Людской мир: земля нужна сразу, ещё до загрузки анкеты, — иначе после перехода мелькнёт пустой фон
+if (document.documentElement.classList.contains("world-human")) mountWorldScene();
 
 const id = new URLSearchParams(location.search).get("id");
 state.id = id;
@@ -43,7 +45,7 @@ if (!c) {
   // ═══ Людское обличие: только арты и анкета, без лора, отношений, доп. сведений и комментариев ═══
   $("page").classList.remove("hidden");
   $("page").classList.add("human-view");
-  mountWorldScene();
+  playWorldArrival($("page"));
   showOwners(c.ownerUids || []);
   const h = humanOf(c);
   document.title = h.name + " — Lumenia";
@@ -57,7 +59,7 @@ if (!c) {
 
   const back = el("a", "btn-link world-link", "☁ Божественный облик");
   back.href = "god.html?id=" + id;
-  back.onclick = async (e) => { e.preventDefault(); await goWorld("gods", back.href); };
+  back.onclick = async (e) => { e.preventDefault(); await goWorld("gods", back.href, { content: document.querySelector("main") }); };
   $("requestBtn").before(back);
 
   const me = await userReady;
@@ -67,7 +69,8 @@ if (!c) {
     $("requestBtn").before(a);
   }
 } else {
-    $("page").classList.remove("hidden");
+  $("page").classList.remove("hidden");
+  playWorldArrival($("page"));   // вернулись из людского мира — анкета всплывает
   showOwners(c.ownerUids || []);
 
   // Какую версию открывать. Если у персонажа версия включена навсегда (forced) — она, у всех.
@@ -105,7 +108,13 @@ if (!c) {
   if (hasHuman(c)) {
     const hl = el("a", "btn-link world-link", "🌿 Людское обличие");
     hl.href = "god.html?id=" + id + "&w=human";
-    hl.onclick = async (e) => { e.preventDefault(); await goWorld("human", hl.href); };
+    hl.onclick = async (e) => {
+      e.preventDefault();
+      await goWorld("human", hl.href, {
+        content: document.querySelector("main"),
+        onHidden: () => applyPageTheme($("page"), "")   // оформление версии гаснет, чтобы не закрывать переход
+      });
+    };
     $("requestBtn").before(hl);
   }
   if (canEditHuman(me, c)) {

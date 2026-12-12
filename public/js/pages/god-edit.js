@@ -12,6 +12,7 @@ import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js"
 import { ANKETA_TEMPLATE } from "../config/anketa-template.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { forcedOf } from "../versions/engine.js";
+import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -103,6 +104,12 @@ if (lockedForOthers || guestBusy || !(me.isAdmin || (isNew && me.user))) {
   const quill = createAnketaEditor("#quill", setStatus);
   if (data.anketa) setEditorHtml(quill, data.anketa); else setEditorHtml(quill, ANKETA_TEMPLATE, true);
 
+  // Черновик: у нового персонажа один на аккаунт, у существующего — свой для каждого
+  const draft = startDraft({
+    key: "char:" + (id || "new"), uid: me.user.uid, quill, after: $("heading"),
+    ids: [...BASE_FIELDS.map(([k]) => "f-" + k), "comment"]
+  });
+
   const norm = (s) => String(s || "").replace(/\r\n?/g, "\n").trim();
 
   // Заявка: на нового персонажа или на правку существующего (владельцев через заявку не меняем)
@@ -160,6 +167,7 @@ if (lockedForOthers || guestBusy || !(me.isAdmin || (isNew && me.user))) {
     try {
       if (wantsRequest()) {
         await sendRequest(values);
+        draft.clear();
         location.href = "inbox.html";
         return;
       }
@@ -171,6 +179,7 @@ if (lockedForOthers || guestBusy || !(me.isAdmin || (isNew && me.user))) {
           { ...values, archived: false, createdAt: serverTimestamp() });
         savedId = ref.id;
       }
+      draft.clear();
       location.href = "god.html?id=" + savedId;
     } catch (e) {
       $("error").textContent = "Не удалось сохранить: " + e.message;

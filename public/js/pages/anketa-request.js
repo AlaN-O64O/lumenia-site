@@ -9,6 +9,7 @@ import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { parseVer, dataOf } from "../versions/engine.js";
+import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -50,6 +51,11 @@ if (!isOwner) {
   const quill = createAnketaEditor("#quill", setStatus);
   const baseHtml = cleanHtml((isNormal ? ch.anketa : (dataOf(ch, reqVersion) || {}).anketa) || "");
   quill.clipboard.dangerouslyPasteHTML(baseHtml);
+
+  const draft = startDraft({
+    key: "req:" + charId + ":" + reqVersion, uid: me.user.uid, quill, after: $("heading"),
+    ids: [...(isNormal ? BASE_FIELDS.map(([k]) => "f-" + k) : []), "comment"]
+  });
 
   $("sendBtn").onclick = async () => {
     $("error").textContent = "";
@@ -96,6 +102,7 @@ if (!isOwner) {
       }
       await batch.commit();
       await tgPush("request", reqRef.id);
+      draft.clear();
       location.href = "inbox.html";
     } catch (e) {
       $("error").textContent = "Не удалось отправить: " + e.message;

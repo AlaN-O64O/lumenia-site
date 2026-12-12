@@ -7,6 +7,7 @@ import { $ } from "../lib/dom.js";
 import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
+import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -46,14 +47,20 @@ if (!me.isAdmin) {
       const [file] = await pickFiles(false);
       if (!file) return;
       setStatus("Загружаю обложку…");
-      try { image = await uploadImage(file, "art"); drawCover(); setStatus("Готово ✓"); }
+      try { image = await uploadImage(file, "art"); drawCover(); draft.changed(); setStatus("Готово ✓"); }
       catch (e) { setStatus("Ошибка загрузки: " + e.message); }
     };
-    $("coverClear").onclick = () => { image = ""; drawCover(); };
+    $("coverClear").onclick = () => { image = ""; drawCover(); draft.changed(); };
 
     // редактор текста
     const quill = createAnketaEditor("#quill", setStatus);
     if (n) quill.clipboard.dangerouslyPasteHTML(cleanHtml(n.html));
+
+    // Черновик (обложка — не поле формы, её отдаём через extra)
+    const draft = startDraft({
+      key: "news:" + (newsId || "new"), uid: me.user.uid, quill, after: $("heading"), ids: ["title"],
+      extra: { get: () => ({ image }), set: (v) => { const u = String(v.image || ""); image = u.startsWith("https://") ? u : ""; drawCover(); } }
+    });
 
     $("saveBtn").onclick = async () => {
       $("error").textContent = "";
@@ -102,6 +109,7 @@ if (!me.isAdmin) {
           }
           if ($("tg").checked) await tgPush("news", newsRef.id);
         }
+        draft.clear();
         location.href = "admin.html?tab=news";
       } catch (e) {
         $("error").textContent = "Не удалось сохранить: " + e.message;

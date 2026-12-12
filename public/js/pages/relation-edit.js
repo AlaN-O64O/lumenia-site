@@ -8,6 +8,7 @@ import { createAnketaEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { parseVer, entryFlag, versionsOf, versionOf, getVersion, forcedOf } from "../versions/engine.js";
+import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -99,6 +100,12 @@ if (!allowed) {
   const quill = createAnketaEditor("#quill", setStatus);
   if (entry) quill.clipboard.dangerouslyPasteHTML(cleanHtml(entry.html));
 
+  // Черновик: у правки — свой для записи, у новых отношений — по персонажу и версии
+  const draft = startDraft({
+    key: "rel:" + charId + ":" + (relId || "new:" + (entryVersion || "")), uid: me.user.uid, quill, after: $("heading"),
+    ids: relId ? ["title"] : ["title", "target", "targetVer"]
+  });
+
   $("saveBtn").onclick = async () => {
     $("error").textContent = "";
     const empty = quill.getText().trim() === "" && !quill.root.querySelector("img");
@@ -160,6 +167,7 @@ if (!allowed) {
       }
 
       await batch.commit();
+      draft.clear();
       location.href = "god.html?id=" + charId + "&tab=relations" + (entryVersion ? "&v=" + entryVersion : "");
     } catch (e) {
       $("error").textContent = "Не удалось сохранить: " + e.message;

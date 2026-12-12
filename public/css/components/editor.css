@@ -16,3 +16,11 @@
   height: auto; overflow: visible; padding: 0;
   color: var(--text); font-size: 16px; line-height: 1.6;
 }
+
+/* Плашка черновика (lib/draft.js): «Восстановлен черновик…» / «Черновик сохранён…» */
+.draft-note {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  margin: 8px 0 4px; padding: 8px 12px; border-radius: 8px;
+  background: var(--panel); border-left: 3px solid var(--accent);
+  color: var(--muted); font-size: 14px;
+}

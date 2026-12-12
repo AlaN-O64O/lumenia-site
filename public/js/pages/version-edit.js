@@ -10,6 +10,7 @@ import { buildFields, readFields } from "../lib/character-fields.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { ANKETA_TEMPLATE } from "../config/anketa-template.js";
 import { versionList, getVersion, dataOf, fieldKey, appliesTo, canEditVersion } from "../versions/engine.js";
+import { startDraft } from "../lib/draft.js";
 
 const setStatus = (text) => { $("uploadStatus").textContent = text; };
 loadFonts();
@@ -65,6 +66,11 @@ if (!canEditVersion(V, me, data)) {
   const quill = createAnketaEditor("#quill", setStatus);
   if (inf.anketa) setEditorHtml(quill, inf.anketa); else setEditorHtml(quill, ANKETA_TEMPLATE, true);
 
+  const draft = startDraft({
+    key: "ver:" + id + ":" + MODE, uid: me.user.uid, quill, after: $("heading"),
+    ids: FIELDS.map(([k]) => "fi-" + k)
+  });
+
   // Сохранение
   $("saveBtn").onclick = async () => {
     $("error").textContent = "";
@@ -78,6 +84,7 @@ if (!canEditVersion(V, me, data)) {
         [fieldKey(MODE)]: has ? out : deleteField(),   // всё пусто — версия удаляется
         updatedAt: serverTimestamp()
       });
+      draft.clear();
       location.href = "god.html?id=" + id + (has ? "&v=" + MODE : "");
     } catch (e) {
       $("error").textContent = "Не удалось сохранить: " + e.message;
@@ -93,6 +100,7 @@ if (!canEditVersion(V, me, data)) {
       if (!confirm(T.confirmDel)) return;
       try {
         await updateDoc(doc(db, "characters", id), { [fieldKey(MODE)]: deleteField(), updatedAt: serverTimestamp() });
+        draft.clear();
         location.href = "god.html?id=" + id;
       } catch (e) {
         $("error").textContent = "Не удалось удалить: " + e.message;

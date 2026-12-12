@@ -36,7 +36,8 @@ public/                         всё, что видит браузер
      effects/chaos.js               Хаос: дрожащие буквы
      core/                          firebase, шапка и вход, тема сайта, уведомления; sdk/ — версия Firebase SDK
      lib/                           общие помощники: dom, editor (Quill), character-fields, sanitize, cloudinary, fonts,
-                                    rich-view, human (Людской мир), world-scene (переход между мирами), telegram (ТГ-юз)
+                                    rich-view, human (Людской мир), world-scene (переход между мирами), telegram (ТГ-юз),
+                                    draft (черновики форм в браузере: автосохранение, «Сбросить черновик»)
      pages/                         скрипт каждой страницы; pages/god/ — страница персонажа по частям
 ```
 

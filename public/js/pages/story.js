@@ -8,6 +8,7 @@ import { $, el, fmt } from "../lib/dom.js";
 import { richView } from "../lib/rich-view.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
+import { startDraft } from "../lib/draft.js";
 
 loadFonts();
 
@@ -390,7 +391,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ───── Редактор главы (Quill подгружается только админам) ─────
-let quill = null, ed = null;
+let quill = null, ed = null, draft = null;
 async function getQuill() {
   if (quill) return quill;
   if (!window.Quill) {
@@ -410,6 +411,7 @@ async function getQuill() {
   return quill;
 }
 async function openChapterEditor(parentId, ch) {
+  if (draft) { draft.stop(); draft = null; }
   ed = { id: ch ? ch.id : "", parentId };
   $("edHead").textContent = T.chapter[ch ? 1 : 0];
   $("edName").value = ch ? ch.name : "";
@@ -422,6 +424,10 @@ async function openChapterEditor(parentId, ch) {
     q.setText("");
     const html = ch ? await loadText(ch.id) : "";
     if (html) setEditorHtml(q, html);
+    // Черновик главы: у правки — свой для главы, у новой — для ветки, куда она добавляется
+    draft = startDraft({
+      key: "chapter:" + (ch ? ch.id : "new:" + parentId), uid: me.user.uid, quill: q, ids: ["edName"], after: $("edHead")
+    });
     $("edStatus").textContent = "";
     $("edSave").disabled = false;
   } catch (e) { $("edStatus").textContent = "Ошибка: " + e.message; }
@@ -443,6 +449,7 @@ $("edSave").onclick = async () => {
     }
     batch.set(doc(db, "storyText", id), { html });
     await batch.commit();
+    if (draft) { draft.clear(); draft = null; }
     textCache.set(id, html);
     hide("edModal");
     await load();
@@ -457,13 +464,18 @@ $("edDel").onclick = async () => {
   const it = get(ed.id);
   if (!it || !confirm(T.chapter[2])) return;
   hide("edModal");
+  if (draft) { draft.clear(); draft = null; }
   await removeItem(it);
 };
 
 // ───── Закрытие окон (окно с редактором закрывается только крестиком, чтобы не потерять текст) ─────
 for (const id of ["chModal", "fmModal", "edModal"]) {
   const m = $(id);
-  m.onclick = (e) => { if (e.target.hasAttribute("data-close") || (id !== "edModal" && e.target === m)) hide(id); };
+  m.onclick = (e) => {
+    if (!(e.target.hasAttribute("data-close") || (id !== "edModal" && e.target === m))) return;
+    hide(id);
+    if (id === "edModal" && draft) { draft.stop(); draft = null; }   // черновик остаётся до следующего открытия
+  };
 }
 
 // ───── Старт ─────

@@ -40,6 +40,7 @@ export function buildFields({ fields, target, prefix, source = {}, setStatus }) 
           input.value = isArts
             ? (input.value.trim() ? input.value.trim() + "\n" : "") + urls.join("\n")
             : urls[0];
+          input.dispatchEvent(new Event("input"));   // чтобы черновик (lib/draft.js) заметил новую ссылку
           setStatus("Готово ✓ Не забудь нажать «Сохранить».");
         } catch (e) {
           setStatus("Ошибка загрузки: " + e.message);

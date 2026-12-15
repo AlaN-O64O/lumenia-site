@@ -139,6 +139,21 @@
   font-size: 16px; font-family: inherit; background: var(--field); color: var(--text);
 }
 
+/* Скрытый текст главы */
+#quill [class*="ql-sec-"] {   /* в редакторе: видно, что кусок скрыт */
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: 1px dashed var(--accent); border-radius: 3px;
+}
+.st-sec-btn { font-size: 15px; line-height: 1; }
+.st-secret { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; }
+.st-secret-tag, .st-secret-locked { font-weight: normal; font-style: normal; text-decoration: none; }
+.st-secret-tag { font-size: 11px; color: var(--muted); margin-right: 4px; }
+.st-secret-locked {
+  display: inline-block; padding: 0 8px; border-radius: 10px; font-size: .85em;
+  background: var(--panel); border: 1px dashed var(--card-line); color: var(--muted);
+}
+#scModal .checks { margin: 10px 0; max-height: 50vh; overflow-y: auto; }
+
 @media (prefers-reduced-motion: reduce) {
   .st-new, .story-stage.nvt > *, .modal-box { animation: none !important; }
   .st-card, .st-banner, .st-tc-box, .st-chev { transition: none !important; }

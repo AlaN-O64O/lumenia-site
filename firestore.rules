@@ -499,6 +499,17 @@ service cloud.firestore {
         && request.resource.data.html.size() <= 100000;
       allow delete: if isAdmin();
     }
+    // Скрытые куски глав: видят только админы и игроки из списка uids (их ники — в names)
+    match /storySecret/{id} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.uids);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['chapterId', 'parts', 'uids', 'names'])
+        && request.resource.data.chapterId is string
+        && request.resource.data.parts is list && request.resource.data.parts.size() <= 300
+        && request.resource.data.uids is list && request.resource.data.uids.size() <= 100
+        && request.resource.data.names is list && request.resource.data.names.size() <= 100;
+      allow delete: if isAdmin();
+    }
     // ===== SOCIAL RULES START =====
 // ===== Lumenia Social: правила соцсети (ФРАГМЕНТ) =====
 // Это не целый файл правил, а блок, который вставляется в firestore.rules

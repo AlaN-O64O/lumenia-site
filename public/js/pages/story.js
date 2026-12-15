@@ -1,11 +1,13 @@
 // Страница story.html: разделы → ветки → хронология глав.
 // Данные: коллекция story (разделы, ветки, главы без текста) и storyText (тексты глав, грузятся по клику).
+// Скрытые куски глав — storySecret (см. раздел «Скрытый текст» ниже).
 import { userReady } from "../core/header.js";
 import { db } from "../core/firebase.js";
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp } from "../core/sdk/firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, query, where } from "../core/sdk/firestore.js";
 import { pickFiles, uploadImage } from "../lib/cloudinary.js";
 import { $, el, fmt } from "../lib/dom.js";
 import { richView } from "../lib/rich-view.js";
+import { cleanHtml } from "../lib/sanitize.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
 import { loadFonts } from "../lib/fonts.js";
 import { startDraft } from "../lib/draft.js";
@@ -276,6 +278,15 @@ async function removeItem(item) {
   if (item.type === "section") for (const b of kids(item.id, "branch")) ids.push(b.id, ...kids(b.id, "chapter").map((c) => c.id));
   if (item.type === "branch") ids.push(...kids(item.id, "chapter").map((c) => c.id));
   try {
+    // сначала скрытые куски удаляемых глав
+    const chIds = ids.filter((id) => get(id).type === "chapter");
+    for (let i = 0; i < chIds.length; i += 30) {
+      const s = await getDocs(query(collection(db, "storySecret"), where("chapterId", "in", chIds.slice(i, i + 30))));
+      if (!s.size) continue;
+      const batch = writeBatch(db);
+      s.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
     for (let i = 0; i < ids.length; i += 200) {
       const batch = writeBatch(db);
       for (const id of ids.slice(i, i + 200)) {
@@ -352,6 +363,81 @@ async function loadText(id) {
   textCache.set(id, html);
   return html;
 }
+
+// ───── Скрытый текст ─────
+// Админ выделяет кусок главы и жмёт 🔒 — кусок помечается классом ql-sec-<id> (свой формат Quill).
+// При сохранении содержимое таких кусков вырезается из storyText (его читают все!) и кладётся в
+// storySecret/<id> = { chapterId, parts: [html кусков по порядку], uids: [кому можно], names: [их ники] }.
+// Правила базы отдают storySecret только админам и тем, чей uid в списке. В тексте остаются пустые
+// метки ql-sec-<id>: у кого есть доступ — туда возвращается текст, у остальных — плашка «🔒 скрыто».
+const SEC = /(?:^|\s)ql-sec-([A-Za-z0-9]+)(?:\s|$)/;
+const secOf = (n) => { const m = SEC.exec(n.getAttribute("class") || ""); return m ? m[1] : ""; };
+// метки верхнего уровня (вложенную в другую метку не трогаем — её содержимое уже внутри внешней)
+const secretNodes = (root) => [...root.querySelectorAll('[class*="ql-sec-"]')]
+  .filter((n) => secOf(n) && !n.parentElement.closest('[class*="ql-sec-"]'));
+const who = (s) => (s.names && s.names.length ? s.names.join(", ") : "только админы");
+const newSecId = () => { const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; let r = ""; for (const b of crypto.getRandomValues(new Uint8Array(16))) r += a[b % 62]; return r; };
+const canSecrets = isAdmin || !!(me && me.isMember);
+const secCache = new Map();
+// Скрытые куски главы, доступные мне: { id: { parts, uids, names } }. strict — ошибку не глотать (для редактора)
+async function loadSecrets(chId, html, strict = false) {
+  if (!html || !html.includes("ql-sec-") || !canSecrets) return {};
+  if (secCache.has(chId)) return secCache.get(chId);
+  const out = {};
+  try {
+    const cond = [where("chapterId", "==", chId)];
+    if (!isAdmin) cond.push(where("uids", "array-contains", me.user.uid));
+    const s = await getDocs(query(collection(db, "storySecret"), ...cond));
+    s.forEach((d) => { out[d.id] = d.data(); });
+  } catch (e) { if (strict) throw e; return {}; }
+  secCache.set(chId, out);
+  return out;
+}
+// Чтение: вернуть доступные куски на место, остальные закрыть плашкой
+function showSecrets(body, secrets) {
+  const seen = new Map();
+  for (const n of secretNodes(body)) {
+    const id = secOf(n), s = secrets[id], i = seen.get(id) || 0;
+    seen.set(id, i + 1);
+    if (s) {
+      n.innerHTML = cleanHtml((s.parts || [])[i] || "");
+      n.classList.add("st-secret");
+      n.title = "Видят: " + who(s);
+      if (i === 0) n.prepend(el("span", "st-secret-tag", "🔒 " + who(s)));
+      continue;
+    }
+    const prev = n.previousSibling;
+    if (prev && prev.nodeType === 1 && secOf(prev) === id) { n.remove(); continue; }   // кусок того же секрета вплотную — одной плашки хватит
+    n.classList.add("st-secret-locked");
+    n.textContent = "🔒 скрыто";
+  }
+}
+// Редактор: вставить скрытые куски обратно в текст
+function fillSecrets(html, secrets) {
+  if (!html.includes("ql-sec-")) return html;
+  const box = document.createElement("div");
+  box.innerHTML = cleanHtml(html);
+  const seen = new Map();
+  for (const n of secretNodes(box)) {
+    const id = secOf(n), i = seen.get(id) || 0;
+    seen.set(id, i + 1);
+    n.innerHTML = secrets[id] ? cleanHtml((secrets[id].parts || [])[i] || "") : "";
+  }
+  return box.innerHTML;
+}
+// Сохранение: вырезать скрытые куски из текста → { html: открытый текст, parts: { id: [html...] } }
+function splitSecrets(html) {
+  const parts = {};
+  if (!html.includes("ql-sec-")) return { html, parts };
+  const box = document.createElement("div");
+  box.innerHTML = html;
+  for (const n of secretNodes(box)) {
+    (parts[secOf(n)] ||= []).push(cleanHtml(n.innerHTML));
+    n.textContent = "";
+  }
+  return { html: box.innerHTML, parts };
+}
+
 let chList = [], chIdx = 0, chToken = 0;
 async function showChapter() {
   const ch = chList[chIdx];
@@ -364,9 +450,14 @@ async function showChapter() {
   $("chBody").textContent = "Загружаю…";
   const token = ++chToken;
   const html = await loadText(ch.id);
+  const secrets = await loadSecrets(ch.id, html);
   if (token !== chToken) return;   // успели перелистнуть
   $("chBody").textContent = "";
-  $("chBody").append(html ? richView(html).wrap : el("p", "muted", "Текст главы пока пуст."));
+  if (html) {
+    const { wrap, body } = richView(html);
+    showSecrets(body, secrets);
+    $("chBody").append(wrap);
+  } else $("chBody").append(el("p", "muted", "Текст главы пока пуст."));
   $("chModal").querySelector(".modal-box").scrollTop = 0;
 }
 function openChapter(ch) {
@@ -407,12 +498,22 @@ async function getQuill() {
       document.head.append(s);
     });
   }
+  // свой формат «скрытый кусок»: класс ql-sec-<id> (класс на ql- переживает очистку HTML)
+  const P = Quill.import("parchment");
+  Quill.register(new P.ClassAttributor("ql-sec", "ql-sec", { scope: P.Scope.INLINE }), true);
   quill = createAnketaEditor("#quill", (t) => { $("edStatus").textContent = t; });
+  // кнопка 🔒 в панели редактора
+  const grp = el("span", "ql-formats");
+  const b = el("button", "st-sec-btn", "🔒");
+  b.type = "button"; b.title = "Скрыть выделенный текст от других";
+  b.onclick = openSecretPicker;
+  grp.append(b);
+  quill.getModule("toolbar").container.append(grp);
   return quill;
 }
 async function openChapterEditor(parentId, ch) {
   if (draft) { draft.stop(); draft = null; }
-  ed = { id: ch ? ch.id : "", parentId };
+  ed = { id: ch ? ch.id : "", parentId, secrets: {}, loaded: [] };
   $("edHead").textContent = T.chapter[ch ? 1 : 0];
   $("edName").value = ch ? ch.name : "";
   $("edErr").textContent = ""; $("edStatus").textContent = "Открываю редактор…";
@@ -423,10 +524,15 @@ async function openChapterEditor(parentId, ch) {
     const q = await getQuill();
     q.setText("");
     const html = ch ? await loadText(ch.id) : "";
-    if (html) setEditorHtml(q, html);
+    if (ch) secCache.delete(ch.id);   // свежие скрытые куски: вдруг правил другой админ
+    const secrets = ch ? await loadSecrets(ch.id, html, true) : {};
+    for (const [id, s] of Object.entries(secrets)) ed.secrets[id] = { uids: s.uids || [], names: s.names || [] };
+    ed.loaded = Object.keys(secrets);
+    if (html) setEditorHtml(q, fillSecrets(html, secrets));
     // Черновик главы: у правки — свой для главы, у новой — для ветки, куда она добавляется
     draft = startDraft({
-      key: "chapter:" + (ch ? ch.id : "new:" + parentId), uid: me.user.uid, quill: q, ids: ["edName"], after: $("edHead")
+      key: "chapter:" + (ch ? ch.id : "new:" + parentId), uid: me.user.uid, quill: q, ids: ["edName"], after: $("edHead"),
+      extra: { get: () => ed.secrets, set: (v) => { ed.secrets = v || {}; } }
     });
     $("edStatus").textContent = "";
     $("edSave").disabled = false;
@@ -434,7 +540,8 @@ async function openChapterEditor(parentId, ch) {
 }
 $("edSave").onclick = async () => {
   const name = $("edName").value.trim();
-  const { empty, html } = readEditor(quill);
+  const { empty, html: full } = readEditor(quill);
+  const { html, parts } = splitSecrets(full);
   if (!name) { $("edErr").textContent = "Нужно название главы."; return; }
   if (empty) { $("edErr").textContent = "Текст главы пустой."; return; }
   $("edSave").disabled = true;
@@ -448,9 +555,17 @@ $("edSave").onclick = async () => {
       batch.set(ref, { type: "chapter", parentId: ed.parentId, name, desc: "", image: "", order: Date.now(), createdAt: serverTimestamp() });
     }
     batch.set(doc(db, "storyText", id), { html });
+    const sec = {};
+    for (const [sid, p] of Object.entries(parts)) {
+      const s = ed.secrets[sid] || { uids: [], names: [] };
+      sec[sid] = { chapterId: id, parts: p, uids: s.uids, names: s.names };
+      batch.set(doc(db, "storySecret", sid), sec[sid]);
+    }
+    for (const sid of ed.loaded) if (!parts[sid]) batch.delete(doc(db, "storySecret", sid));   // кусок открыли или стёрли
     await batch.commit();
     if (draft) { draft.clear(); draft = null; }
     textCache.set(id, html);
+    secCache.set(id, sec);
     hide("edModal");
     await load();
     change(render);
@@ -468,8 +583,70 @@ $("edDel").onclick = async () => {
   await removeItem(it);
 };
 
+// ───── Окно «кому показать скрытый кусок» ─────
+let pk = null, players = null;   // pk = { range, id, isNew }
+async function loadPlayers() {
+  if (players) return players;
+  const s = await getDocs(collection(db, "users"));
+  players = s.docs.filter((d) => (d.data().role || "player") === "player")
+    .map((d) => ({ uid: d.id, nick: d.data().nick || "?" }))
+    .sort((a, b) => a.nick.localeCompare(b.nick));
+  return players;
+}
+async function openSecretPicker() {
+  const range = quill.getSelection(true);
+  const cur = range ? quill.getFormat(range)["ql-sec"] : null;
+  if (Array.isArray(cur)) { $("edStatus").textContent = "Выделение задевает разные скрытые куски — выдели что-то одно."; return; }
+  if (!cur && (!range || !range.length)) { $("edStatus").textContent = "Сначала выдели текст, который нужно скрыть."; return; }
+  pk = { range, id: cur || newSecId(), isNew: !cur };
+  const chosen = (ed.secrets[pk.id] || { uids: [], names: [] });
+  $("scHead").textContent = pk.isNew ? "Скрыть текст" : "Скрытый текст";
+  $("scOk").textContent = pk.isNew ? "Скрыть" : "Сохранить";
+  $("scOff").classList.toggle("hidden", pk.isNew);
+  $("scErr").textContent = "";
+  $("scList").textContent = "Загружаю игроков…";
+  show("scModal");
+  let list;
+  try { list = [...(await loadPlayers())]; }
+  catch (e) { $("scList").textContent = ""; $("scErr").textContent = "Не удалось загрузить игроков: " + e.message; return; }
+  chosen.uids.forEach((u, i) => { if (!list.some((p) => p.uid === u)) list.push({ uid: u, nick: chosen.names[i] || "?" }); });
+  $("scList").textContent = "";
+  if (!list.length) $("scList").append(el("p", "muted", "Игроков пока нет — кусок увидят только админы."));
+  for (const p of list) {
+    const lab = el("label", "check");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = p.uid; cb.dataset.nick = p.nick;
+    cb.checked = chosen.uids.includes(p.uid);
+    lab.append(cb, document.createTextNode(p.nick));
+    $("scList").append(lab);
+  }
+}
+$("scOk").onclick = () => {
+  if (!pk) return;
+  const boxes = [...$("scList").querySelectorAll("input:checked")];
+  ed.secrets[pk.id] = { uids: boxes.map((b) => b.value), names: boxes.map((b) => b.dataset.nick) };
+  if (pk.isNew) quill.formatText(pk.range.index, pk.range.length, "ql-sec", pk.id, "user");
+  else if (draft) draft.changed();
+  $("edStatus").textContent = "Скрыто. Увидят: " + who(ed.secrets[pk.id]) + ". Не забудь сохранить главу.";
+  pk = null;
+  hide("scModal");
+};
+$("scOff").onclick = () => {
+  if (!pk) return;
+  let pos = 0;   // снять метку со всех кусков этого секрета
+  for (const op of quill.getContents().ops) {
+    const len = typeof op.insert === "string" ? op.insert.length : 1;
+    if (op.attributes && op.attributes["ql-sec"] === pk.id) quill.formatText(pos, len, "ql-sec", false, "user");
+    pos += len;
+  }
+  delete ed.secrets[pk.id];
+  $("edStatus").textContent = "Кусок снова виден всем. Не забудь сохранить главу.";
+  pk = null;
+  hide("scModal");
+};
+
 // ───── Закрытие окон (окно с редактором закрывается только крестиком, чтобы не потерять текст) ─────
-for (const id of ["chModal", "fmModal", "edModal"]) {
+for (const id of ["chModal", "fmModal", "edModal", "scModal"]) {
   const m = $(id);
   m.onclick = (e) => {
     if (!(e.target.hasAttribute("data-close") || (id !== "edModal" && e.target === m))) return;

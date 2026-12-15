@@ -71,6 +71,21 @@
     </div>
   </div>
 
+  <!-- Скрытый кусок главы: кому показать (админы) -->
+  <div id="scModal" class="modal hidden">
+    <div class="modal-box big">
+      <button class="modal-close" data-close>×</button>
+      <h2 id="scHead">Скрыть текст</h2>
+      <p class="muted">Выделенный кусок увидят только отмеченные игроки (и админы). Остальным покажется плашка «🔒 скрыто».</p>
+      <div id="scList" class="checks"></div>
+      <div id="scErr" style="color:#ff7b7b;min-height:20px"></div>
+      <div class="toolbar">
+        <button id="scOk">Скрыть</button>
+        <button id="scOff" class="ghost hidden">Открыть для всех</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="js/pages/story.js"></script>
 </body>
 </html>

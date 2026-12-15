@@ -95,6 +95,9 @@ public/                         всё, что видит браузер
 - Проверить, что правила собираются (ничего не публикуя): `firebase deploy --only firestore:rules --dry-run`.
 - Выложить: `firebase deploy --only firestore:rules` или вставить файл в консоль Firebase → Firestore → Правила.
 - Логины для входа лежат в закрытой коллекции `logins/{uid}` (видят только админы), а не в `users`.
+- Скрытый текст глав (кнопка 🔒 в редакторе главы, `pages/story.js`, раздел «Скрытый текст»): сами куски лежат
+  в `storySecret/{id}` (`chapterId`, `parts`, `uids`, `names`) — их читают только админы и игроки из `uids`.
+  В открытом `storyText` от них остаются пустые метки `<span class="ql-sec-<id>">`.
 
 См. также: `HELP-WITH-NEW-BUTTON.md` (как добавить версию), `INFECTION.md` (Заражение), `HISTORY.md` (старая история правок),
 `REFACTOR-PLAN.md` (план наведения порядка), `social/` (соцсеть).

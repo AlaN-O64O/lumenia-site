@@ -119,7 +119,8 @@ export function forcedOf(c, charId) {
 export function canEditVersion(v, me, c) {
   if (me.isPremium) return true;
   const f = v.editors.uidsField;
-  return !!(f && me.isMember && c && (c[f] || []).includes(me.user.uid));
+  // Только массив: правила базы проверяют «uid in список», строку с тем же UID они не примут
+  return !!(f && me.isMember && c && Array.isArray(c[f]) && c[f].includes(me.user.uid));
 }
 
 // ───── Оформление страниц ─────

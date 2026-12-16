@@ -1,11 +1,19 @@
-// Страница story.html: разделы → ветки → хронология глав.
-// Данные: коллекция story (разделы, ветки, главы без текста) и storyText (тексты глав, грузятся по клику).
+// Страница story.html: сюжеты → папки → акты → главы.
+// Все элементы лежат в коллекции story (без текстов). Поле type:
+//   section — сюжет на главной странице сюжета (parentId ""). featured — id главы для карточки ("" — самая свежая)
+//   folder  — папка внутри сюжета или другой папки (старый тип "branch" читается как папка)
+//   act     — акт: name — короткое название («Акт III»), title — полное. Внутри только главы.
+//             Раскрывается на месте; открыть можно сразу несколько.
+//   chapter — глава (parentId — акт): kind (chapter | filler), num («14», «02.1»), name — подпись «Глава 14»
+//             (собирается сама из kind и num), title — полное название, desc, dot — свой цвет точки,
+//             heroes — участники [{ id, name, avatar }] (на карточке берутся свежие из characters)
+// Тексты глав: storyText/<id главы> = { html: полная версия, short: краткая }, грузятся по клику.
 // Скрытые куски глав — storySecret (см. раздел «Скрытый текст» ниже).
 import { userReady } from "../core/header.js";
 import { db } from "../core/firebase.js";
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, query, where } from "../core/sdk/firestore.js";
 import { pickFiles, uploadImage } from "../lib/cloudinary.js";
-import { $, el, fmt } from "../lib/dom.js";
+import { $, el } from "../lib/dom.js";
 import { richView } from "../lib/rich-view.js";
 import { cleanHtml } from "../lib/sanitize.js";
 import { createAnketaEditor, setEditorHtml, readEditor } from "../lib/editor.js";
@@ -26,66 +34,152 @@ const show = (id) => $(id).classList.remove("hidden");
 const hide = (id) => $(id).classList.add("hidden");
 const change = (fn) => (hasVT ? document.startViewTransition(fn) : fn());   // плавный переход между экранами
 
+// ★ Картинка-заглушка для сюжетов, папок и актов без своей картинки. Чтобы поставить свою —
+// замени файл public/img/default-story.webp (имя оставь то же). Нет файла — покажется первая буква названия.
+const DEFAULT_PIC = "/img/default-story.webp";
+
+// Виды глав. dot — цвет точки по умолчанию ("" — цвет темы). Свой цвет можно выбрать у каждой главы.
+const KINDS = { chapter: { label: "Глава", dot: "" }, filler: { label: "Филлер", dot: "#ff8fc8" } };
+const kindOf = (c) => KINDS[c.kind] || KINDS.chapter;
+const chLabel = (c) => kindOf(c).label + (c.num ? " " + c.num : "");   // «Глава 14», «Филлер 02.1»
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const dotOf = (c) => (COLOR.test(c.dot || "") ? c.dot : kindOf(c).dot);
+
 const T = {   // [новый, правка, вопрос при удалении]
-  section: ["Новый раздел", "Править раздел", "Удалить раздел? Все его ветки и главы пропадут."],
-  branch: ["Новая ветка", "Править ветку", "Удалить ветку? Все её главы пропадут."],
+  section: ["Новый сюжет", "Править сюжет", "Удалить сюжет? Всё внутри — папки, акты и главы — пропадёт."],
+  folder: ["Новая папка", "Править папку", "Удалить папку? Всё внутри — папки, акты и главы — пропадёт."],
+  act: ["Новый акт", "Править акт", "Удалить акт? Все его главы пропадут."],
   chapter: ["Новая глава", "Править главу", "Удалить главу?"]
 };
 
 // ───── Данные ─────
 let items = [];
-const sel = { sec: "", br: "" };   // что сейчас раскрыто
+let path = [];   // где мы: [id сюжета, id папки, id вложенной папки…]
 const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
 const get = (id) => items.find((i) => i.id === id);
 const kids = (parentId, type) => items.filter((i) => i.type === type && i.parentId === parentId).sort(byOrder);
-const sections = () => items.filter((i) => i.type === "section").sort(byOrder);
 const ms = (i) => (i.createdAt && i.createdAt.toMillis ? i.createdAt.toMillis() : 0);
 const isNew = (c) => Date.now() - ms(c) < 7 * 864e5;   // «НОВОЕ» — глава моложе недели
 // картинки с Cloudinary просим уменьшенными (быстрее грузятся). Если картинки вдруг пропадут — верни: return u;
 const small = (u, w) => (u && u.includes("/upload/") ? u.replace("/upload/", "/upload/w_" + w + ",c_limit,q_auto,f_auto/") : u);
+const day = (t) => (t && t.toDate ? t.toDate().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) : "");
+const plural = (n, f) => {
+  const a = n % 10, b = n % 100;
+  return n + " " + (a === 1 && b !== 11 ? f[0] : a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2]);
+};
 
 async function load() {
   const snap = await getDocs(collection(db, "story"));
-  items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  items = snap.docs.map((d) => {
+    const x = { id: d.id, ...d.data() };
+    if (x.type === "branch") x.type = "folder";   // ветки старой версии страницы — это папки
+    return x;
+  });
 }
 
-// «Текущая глава»: у ветки — последняя в хронологии; у раздела — самая свежая из текущих глав его веток
-const currentOf = (brId) => { const c = kids(brId, "chapter"); return c[c.length - 1] || null; };
-function sectionCurrent(secId) {
-  let best = null;
-  for (const b of kids(secId, "branch")) {
-    const c = currentOf(b.id);
-    if (c && (!best || ms(c) > ms(best.ch))) best = { ch: c, br: b };
-  }
-  return best;
+// Раскрытые акты помним до закрытия вкладки
+const open = new Set((() => { try { return JSON.parse(sessionStorage.getItem("lum_story_open") || "[]"); } catch (e) { return []; } })());
+const saveOpen = () => { try { sessionStorage.setItem("lum_story_open", JSON.stringify([...open])); } catch (e) { /* ничего */ } };
+
+// ───── Дерево ─────
+const actOf = (c) => { const a = get(c.parentId); return a && a.type === "act" ? a : null; };
+function sectionOf(item) {
+  let x = item;
+  while (x && x.type !== "section") x = get(x.parentId);
+  return x || null;
 }
-function currentLine(item) {
-  let cur = null, where = "";
-  if (item.type === "branch") cur = currentOf(item.id);
-  else { const b = sectionCurrent(item.id); if (b) { cur = b.ch; where = b.br.name + " · "; } }
+function chaptersIn(id) {   // все главы внутри (в актах на любой глубине)
+  const out = [];
+  const walk = (pid) => {
+    for (const k of items) {
+      if (k.parentId !== pid) continue;
+      if (k.type === "chapter") { if (actOf(k)) out.push(k); } else walk(k.id);
+    }
+  };
+  walk(id);
+  return out;
+}
+function subtree(id) {   // id и всё, что внутри
+  const out = [id];
+  for (const k of items) if (k.parentId === id) out.push(...subtree(k.id));
+  return out;
+}
+// Глава на карточке сюжета: выбранная админом, а если не выбрана — самая свежая
+function featuredOf(sec) {
+  const list = chaptersIn(sec.id);
+  return list.find((c) => c.id === sec.featured) || list.reduce((best, c) => (!best || ms(c) > ms(best) ? c : best), null);
+}
+// «Бездна: Акт III — Глава 14» (если акт не в папке — «Акт III — Глава 14»)
+function whereLine(c) {
+  const a = actOf(c);
+  if (!a) return chLabel(c);
+  const f = get(a.parentId);
+  return (f && f.type === "folder" ? f.name + ": " : "") + a.name + " — " + chLabel(c);
+}
+function currentLine(sec) {
+  const cur = featuredOf(sec);
   if (!cur) return null;
   const line = el("div", "st-cur");
-  line.append(el("span", "st-cur-lab", "Сейчас: "), document.createTextNode(where + cur.name));
+  line.append(el("span", "st-cur-lab", "Сейчас: "), document.createTextNode(whereLine(cur)));
   if (isNew(cur)) line.append(el("span", "st-new", "НОВОЕ"));
+  if (cur.title) line.append(el("div", "st-cur-t", cur.title));
   return line;
+}
+
+// ───── Участники глав (кружки с аватарками) ─────
+// Свежие имена и аватарки берём из characters одним запросом и только если у каких-то глав есть участники
+let chars = null, charsP = null;   // id → { id, name, avatar }
+function loadChars() {
+  if (!charsP) {
+    charsP = getDocs(query(collection(db, "characters"), where("archived", "==", false)))
+      .then((s) => new Map(s.docs.map((d) => [d.id, { id: d.id, name: d.data().name || "?", avatar: d.data().avatar || "" }])))
+      .catch(() => new Map())
+      .then((m) => { chars = m; return m; });
+  }
+  return charsP;
+}
+const heroNow = (h) => (chars && chars.get(h.id)) || h;
+function heroAva(h) {
+  const x = heroNow(h);
+  const s = el("span", "st-hero");
+  s.title = x.name || "";
+  const letter = () => (x.name || "?")[0].toUpperCase();
+  if (x.avatar && x.avatar.startsWith("https://")) {
+    const img = document.createElement("img");
+    img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    img.src = small(x.avatar, 80);
+    img.onerror = () => img.replaceWith(letter());
+    s.append(img);
+  } else s.textContent = letter();
+  return s;
+}
+function heroRow(list, max = 5) {
+  const row = el("div", "st-heroes");
+  list.slice(0, max).forEach((h) => row.append(heroAva(h)));
+  if (list.length > max) {
+    const more = el("span", "st-hero st-hero-more", "+" + (list.length - max));
+    more.title = list.slice(max).map((h) => heroNow(h).name).join(", ");
+    row.append(more);
+  }
+  return row;
 }
 
 // ───── Мелкие кусочки интерфейса ─────
 function thumb(item, cls, w) {
   const d = el("div", cls);
-  if (item.image) {
-    const img = document.createElement("img");
-    img.src = small(item.image, w); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
-    d.append(img);
-  } else d.textContent = (item.name || "?")[0];
+  const img = document.createElement("img");
+  img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+  img.src = item.image ? small(item.image, w) : DEFAULT_PIC;
+  img.onerror = () => { img.remove(); d.textContent = (item.name || "?")[0]; };
+  d.append(img);
   return d;
 }
 function press(node, fn) {   // div как кнопка: клик и Enter
   node.setAttribute("role", "button"); node.tabIndex = 0;
   node.onclick = fn;
-  node.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } };
+  node.onkeydown = (e) => { if (e.target === node && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); fn(); } };
 }
-function adminTools(item) {
+function adminTools(item, vertical) {
   if (!isAdmin) return null;
   const box = el("div", "st-tools");
   const mk = (txt, title, fn) => {
@@ -95,167 +189,169 @@ function adminTools(item) {
     b.onkeydown = (e) => e.stopPropagation();
     return b;
   };
-  const v = !wide.matches;
   box.append(
-    mk(v ? "▲" : "◀", v ? "Выше" : "Левее", () => move(item, -1)),
-    mk(v ? "▼" : "▶", v ? "Ниже" : "Правее", () => move(item, 1)),
+    mk(vertical ? "▲" : "◀", vertical ? "Выше" : "Левее", () => move(item, -1)),
+    mk(vertical ? "▼" : "▶", vertical ? "Ниже" : "Правее", () => move(item, 1)),
     mk("✎", "Править", () => (item.type === "chapter" ? openChapterEditor(item.parentId, item) : openForm(item.type, item.parentId, item)))
   );
   return box;
 }
-function addTile(parent, type, parentId, label) {
+function addTile(parent, label, fn) {
   if (!isAdmin) return;
   const a = el("div", "st-add", label);
-  press(a, () => (type === "chapter" ? openChapterEditor(parentId, null) : openForm(type, parentId, null)));
+  press(a, fn);
   parent.append(a);
 }
 
-// Нажали на раздел или ветку: раскрыть; нажали на уже раскрытый (телефон) — свернуть
-function pick(item) {
-  change(() => {
-    if (item.type === "section") { sel.sec = sel.sec === item.id ? "" : item.id; sel.br = ""; }
-    else sel.br = sel.br === item.id ? "" : item.id;
-    render();
-  });
+// ───── Переходы между уровнями (кнопка «назад» в браузере тоже работает) ─────
+const readHash = () => decodeURIComponent(location.hash.slice(1)).split("/").filter(Boolean);
+function go(newPath) {
+  history.pushState(null, "", newPath.length ? "#" + newPath.join("/") : location.pathname + location.search);
+  change(() => { path = newPath; render(); });
+}
+window.addEventListener("popstate", () => change(() => { path = readHash(); render(); }));
+// Оставляем от пути только то, что существует: сюжет, а под ним цепочка папок
+function fixPath() {
+  const ok = [];
+  for (const id of path) {
+    const it = get(id);
+    const parent = ok.length ? ok[ok.length - 1] : "";
+    if (!it || it.parentId !== parent || it.type !== (ok.length ? "folder" : "section")) break;
+    ok.push(id);
+  }
+  path = ok;
 }
 
-// ───── ТЕЛЕФОН: лента вниз ─────
-function banner(item, on) {
-  const b = el("div", "st-banner" + (on ? " on" : ""));
-  b.style.viewTransitionName = "v" + item.id;
-  const t = el("div", "st-bt");
-  t.append(el("div", "st-name", item.name));
-  if (item.desc) t.append(el("div", "st-desc", item.desc));
-  const cur = currentLine(item);
-  if (cur) t.append(cur);
-  b.append(thumb(item, "st-ico", 120), t, el("span", "st-chev", "›"));
-  const tools = adminTools(item);
-  if (tools) b.append(tools);
-  press(b, () => pick(item));
-  return b;
-}
-function chapterRow(c, i, n) {
-  const r = el("div", "st-ch" + (i === 0 ? " is-first" : "") + (i === n - 1 ? " is-last cur" : ""));
-  r.style.viewTransitionName = "v" + c.id;
-  const t = el("div", "st-ch-t", c.name);
-  if (isNew(c)) t.append(el("span", "st-new", "НОВОЕ"));
-  r.append(t);
-  if (c.createdAt) r.append(el("div", "st-ch-d", fmt(c.createdAt)));
-  const tools = adminTools(c);
-  if (tools) r.append(tools);
-  press(r, () => openChapter(c));
-  return r;
-}
-function timelineV(br) {
-  const box = el("div", "st-line");
-  const chs = kids(br.id, "chapter");
-  chs.forEach((c, i) => box.append(chapterRow(c, i, chs.length)));
-  if (!chs.length && !isAdmin) box.append(el("p", "muted", "Глав пока нет."));
-  addTile(box, "chapter", br.id, "+ Добавить главу");
-  return box;
-}
-function renderPhone(stage) {
-  $("crumbs").classList.add("hidden");
-  const list = el("div", "st-list");
-  const secs = sel.sec ? [get(sel.sec)] : sections();
-  for (const s of secs) {
-    list.append(banner(s, sel.sec === s.id));
-    if (sel.sec !== s.id) continue;
-    const sub = el("div", "st-sub");
-    const brs = sel.br ? [get(sel.br)] : kids(s.id, "branch");
-    for (const b of brs) {
-      sub.append(banner(b, sel.br === b.id));
-      if (sel.br === b.id) sub.append(timelineV(b));
-    }
-    if (!sel.br) {
-      if (!brs.length && !isAdmin) sub.append(el("p", "muted", "Здесь пока пусто."));
-      addTile(sub, "branch", s.id, "+ Добавить ветку");
-    }
-    list.append(sub);
-  }
-  if (!sel.sec) {
-    if (!secs.length && !isAdmin) list.append(el("p", "muted", "Сюжет скоро появится."));
-    addTile(list, "section", "", "+ Добавить раздел");
-  }
-  stage.append(list);
-}
-
-// ───── КОМПЬЮТЕР: карточки вправо-влево ─────
 function chip(label, fn, vtName, current) {
   const b = el("button", "crumb" + (current ? " cur" : ""), label);
   b.type = "button";
   if (vtName) b.style.viewTransitionName = vtName;
-  if (fn && !current) b.onclick = () => change(() => { fn(); render(); });
+  if (fn && !current) b.onclick = fn;
   return b;
 }
+function renderCrumbs() {
+  const crumbs = $("crumbs");
+  crumbs.textContent = "";
+  crumbs.classList.toggle("hidden", !path.length);
+  if (!path.length) return;
+  crumbs.append(chip("‹ Разделы", () => go([])));
+  path.forEach((id, i) => {
+    const last = i === path.length - 1;
+    crumbs.append(el("span", "crumb-sep", "›"), chip(get(id).name, last ? null : () => go(path.slice(0, i + 1)), "v" + id, last));
+  });
+}
+
+// ───── Карточки ─────
+// Сюжет или папка: большая карточка с картинкой, по нажатию — внутрь
 function card(it) {
-  const c = el("div", "st-card");
+  const c = el("div", "st-card" + (it.type === "folder" ? " is-folder" : ""));
   c.style.viewTransitionName = "v" + it.id;
   const info = el("div", "st-card-info");
   info.append(el("div", "st-name", it.name));
   if (it.desc) info.append(el("div", "st-desc st-clamp", it.desc));
-  const cur = currentLine(it);
-  if (cur) info.append(cur);
+  if (it.type === "section") { const cur = currentLine(it); if (cur) info.append(cur); }
   c.append(thumb(it, "st-card-pic", 600), info);
-  const tools = adminTools(it);
+  if (it.type === "folder") c.append(el("span", "st-badge", "Папка"));
+  const tools = adminTools(it, !wide.matches);
   if (tools) c.append(tools);
-  press(c, () => pick(it));
+  press(c, () => go([...path, it.id]));
   return c;
 }
-function chapterCard(c, i, n) {
-  const k = el("div", "st-tc" + (i === 0 ? " is-first" : "") + (i === n - 1 ? " is-last cur" : ""));
+
+// Акт: полоса с картинкой, по нажатию раскрывается и показывает главы
+function actBlock(a) {
+  const chs = kids(a.id, "chapter");
+  const on = open.has(a.id);
+  const box = el("section", "st-act" + (on ? " open" : ""));
+  box.style.viewTransitionName = "v" + a.id;
+  const head = el("div", "st-act-head");
+  head.setAttribute("aria-expanded", String(on));
+  const info = el("div", "st-act-info");
+  const name = el("div", "st-act-name" + (a.title ? "" : " solo"), a.name);
+  if (chs.some(isNew)) name.append(el("span", "st-new", "НОВОЕ"));
+  info.append(name);
+  if (a.title) info.append(el("div", "st-act-title", a.title));
+  if (a.desc) info.append(el("div", "st-desc st-clamp", a.desc));
+  info.append(el("div", "st-act-count", chs.length ? plural(chs.length, ["глава", "главы", "глав"]) : "Глав пока нет"));
+  head.append(thumb(a, "st-act-pic", 500), info, el("span", "st-chev", "›"));
+  const tools = adminTools(a, true);
+  if (tools) head.append(tools);
+  press(head, () => {
+    const now = !open.has(a.id);
+    if (now) open.add(a.id); else open.delete(a.id);
+    saveOpen();
+    box.classList.toggle("open", now);
+    head.setAttribute("aria-expanded", String(now));
+  });
+
+  const body = el("div", "st-act-body");
+  const inner = el("div", "st-act-inner");
+  const grid = el("div", "st-chaps");
+  chs.forEach((c, i) => grid.append(chapterCard(c, i === chs.length - 1)));
+  if (!chs.length && !isAdmin) inner.append(el("p", "muted", "Глав пока нет."));
+  addTile(grid, "+ Добавить главу", () => openChapterEditor(a.id, null));
+  if (grid.childElementCount) inner.append(grid);
+  body.append(inner);
+  box.append(head, body);
+  return box;
+}
+
+function chapterCard(c, last) {
+  const k = el("div", "st-chap" + (c.kind === "filler" ? " filler" : "") + (last ? " cur" : ""));
   k.style.viewTransitionName = "v" + c.id;
-  const box = el("div", "st-tc-box");
-  box.append(el("div", "st-tc-n", "Глава " + (i + 1)));
-  const t = el("div", "st-ch-t", c.name);
-  if (isNew(c)) t.append(el("span", "st-new", "НОВОЕ"));
-  box.append(t);
-  if (c.createdAt) box.append(el("div", "st-ch-d", fmt(c.createdAt)));
-  const tools = adminTools(c);
-  if (tools) box.append(tools);
-  k.append(box);
+  const dot = dotOf(c);
+  if (dot) k.style.setProperty("--dot", dot);
+  const top = el("div", "st-chap-top");
+  top.append(el("span", "st-dot"), el("span", "st-chap-n", chLabel(c)));
+  if (isNew(c)) top.append(el("span", "st-new", "НОВОЕ"));
+  k.append(top, el("div", "st-chap-t", c.title || c.name));
+  if (c.desc) k.append(el("div", "st-chap-desc st-clamp", c.desc));
+  const foot = el("div", "st-chap-foot");
+  if (c.heroes && c.heroes.length) foot.append(heroRow(c.heroes));
+  if (c.createdAt) foot.append(el("div", "st-chap-d", day(c.createdAt)));
+  k.append(foot);
+  const tools = adminTools(c, !wide.matches);
+  if (tools) k.append(tools);
   press(k, () => openChapter(c));
   return k;
 }
-function renderWide(stage) {
-  const crumbs = $("crumbs");
-  crumbs.textContent = "";
-  crumbs.classList.toggle("hidden", !sel.sec);
-  const s = sel.sec ? get(sel.sec) : null;
-  const b = sel.br ? get(sel.br) : null;
-  if (s) {
-    const sep = () => el("span", "crumb-sep", "›");
-    crumbs.append(chip("‹ Разделы", () => { sel.sec = ""; sel.br = ""; }));
-    crumbs.append(sep(), chip(s.name, () => { sel.br = ""; }, "v" + s.id, !b));
-    if (b) crumbs.append(sep(), chip(b.name, null, "v" + b.id, true));
-  }
-  const head = b || s;
-  if (head && head.desc) stage.append(el("p", "st-desc st-head-desc", head.desc));
-
-  if (b) {
-    const chs = kids(b.id, "chapter");
-    const tl = el("div", "st-tl");
-    chs.forEach((c, i) => tl.append(chapterCard(c, i, chs.length)));
-    if (!chs.length && !isAdmin) tl.append(el("p", "muted", "Глав пока нет."));
-    addTile(tl, "chapter", b.id, "+ Добавить главу");
-    stage.append(tl);
-    tl.scrollLeft = tl.scrollWidth;   // открываем на свежих главах
-    return;
-  }
-  const list = s ? kids(s.id, "branch") : sections();
-  const row = el("div", "st-row");
-  for (const it of list) row.append(card(it));
-  if (!list.length && !isAdmin) row.append(el("p", "muted", s ? "Здесь пока пусто." : "Сюжет скоро появится."));
-  addTile(row, s ? "branch" : "section", s ? s.id : "", s ? "+ Добавить ветку" : "+ Добавить раздел");
-  stage.append(row);
-}
 
 function render() {
-  if (sel.sec && !get(sel.sec)) { sel.sec = ""; sel.br = ""; }
-  if (sel.br && !get(sel.br)) sel.br = "";
+  fixPath();
   const stage = $("stage");
   stage.textContent = "";
-  if (wide.matches) renderWide(stage); else renderPhone(stage);
+  renderCrumbs();
+  const cur = path.length ? get(path[path.length - 1]) : null;
+
+  if (!cur) {   // главная: сюжеты
+    const secs = kids("", "section");
+    const grid = el("div", "st-grid");
+    secs.forEach((s) => grid.append(card(s)));
+    addTile(grid, "+ Добавить сюжет", () => openForm("section", "", null));
+    if (!secs.length && !isAdmin) stage.append(el("p", "muted", "Сюжет скоро появится."));
+    if (grid.childElementCount) stage.append(grid);
+    return;
+  }
+
+  if (cur.desc) stage.append(el("p", "st-desc st-head-desc", cur.desc));
+  const folders = kids(cur.id, "folder"), acts = kids(cur.id, "act");
+  if (folders.length) {
+    const grid = el("div", "st-grid");
+    folders.forEach((f) => grid.append(card(f)));
+    stage.append(grid);
+  }
+  if (acts.length) {
+    const list = el("div", "st-acts");
+    acts.forEach((a) => list.append(actBlock(a)));
+    stage.append(list);
+  }
+  if (!folders.length && !acts.length && !isAdmin) stage.append(el("p", "muted", "Здесь пока пусто."));
+  if (isAdmin) {
+    const adds = el("div", "st-adds");
+    addTile(adds, "+ Добавить папку", () => openForm("folder", cur.id, null));
+    addTile(adds, "+ Добавить акт", () => openForm("act", cur.id, null));
+    stage.append(adds);
+  }
 }
 
 // ───── Порядок и удаление ─────
@@ -274,9 +370,7 @@ async function move(item, dir) {
   } catch (e) { alert("Не удалось переставить: " + e.message); }
 }
 async function removeItem(item) {
-  const ids = [item.id];
-  if (item.type === "section") for (const b of kids(item.id, "branch")) ids.push(b.id, ...kids(b.id, "chapter").map((c) => c.id));
-  if (item.type === "branch") ids.push(...kids(item.id, "chapter").map((c) => c.id));
+  const ids = subtree(item.id);
   try {
     // сначала скрытые куски удаляемых глав
     const chIds = ids.filter((id) => get(id).type === "chapter");
@@ -295,14 +389,15 @@ async function removeItem(item) {
       }
       await batch.commit();
     }
-    if (ids.includes(sel.sec)) { sel.sec = ""; sel.br = ""; }
-    if (ids.includes(sel.br)) sel.br = "";
+    // если удалённая глава стояла на карточке сюжета — карточка сама возьмёт самую свежую
+    ids.forEach((id) => open.delete(id));
+    saveOpen();
     await load();
     change(render);
   } catch (e) { alert("Не удалось удалить: " + e.message); }
 }
 
-// ───── Окно раздела / ветки ─────
+// ───── Окно сюжета / папки / акта ─────
 let fm = null;
 const drawImg = () => {
   $("fmImg").classList.toggle("hidden", !fm.image);
@@ -312,8 +407,12 @@ const drawImg = () => {
 function openForm(type, parentId, item) {
   fm = { id: item ? item.id : "", type, parentId, image: item ? item.image || "" : "" };
   $("fmTitle").textContent = T[type][item ? 1 : 0];
+  $("fmName").placeholder = type === "act" ? "Короткое название — например, «Акт III»" : "Название";
   $("fmName").value = item ? item.name : "";
+  $("fmFull").classList.toggle("hidden", type !== "act");
+  $("fmFull").value = item ? item.title || "" : "";
   $("fmDesc").value = item ? item.desc || "" : "";
+  $("fmImgNote").textContent = "Без картинки покажется заглушка.";
   $("fmErr").textContent = ""; $("fmStatus").textContent = "";
   $("fmDel").classList.toggle("hidden", !item);
   $("fmSave").disabled = false;
@@ -334,8 +433,14 @@ $("fmSave").onclick = async () => {
   $("fmSave").disabled = true;
   try {
     const data = { type: fm.type, parentId: fm.parentId, name, desc: $("fmDesc").value.trim(), image: fm.image };
+    if (fm.type === "act") data.title = $("fmFull").value.trim();
     if (fm.id) await updateDoc(doc(db, "story", fm.id), { ...data, updatedAt: serverTimestamp() });
-    else await setDoc(doc(collection(db, "story")), { ...data, order: Date.now(), createdAt: serverTimestamp() });
+    else {
+      if (fm.type === "section") data.featured = "";
+      const ref = doc(collection(db, "story"));
+      await setDoc(ref, { ...data, order: Date.now(), createdAt: serverTimestamp() });
+      if (fm.type === "act") { open.add(ref.id); saveOpen(); }   // новый акт сразу раскрыт — можно добавлять главы
+    }
     hide("fmModal");
     await load();
     change(render);
@@ -351,23 +456,24 @@ $("fmDel").onclick = async () => {
   await removeItem(it);
 };
 
-// ───── Чтение главы ─────
-const textCache = new Map();
+// ───── Текст главы ─────
+const textCache = new Map();   // id → { html, short }
 async function loadText(id) {
   if (textCache.has(id)) return textCache.get(id);
-  let html = "";
+  let t = { html: "", short: "" };
   try {
     const s = await getDoc(doc(db, "storyText", id));
-    if (s.exists()) html = s.data().html || "";
-  } catch (e) { return ""; }
-  textCache.set(id, html);
-  return html;
+    if (s.exists()) t = { html: s.data().html || "", short: s.data().short || "" };
+  } catch (e) { return t; }
+  textCache.set(id, t);
+  return t;
 }
 
 // ───── Скрытый текст ─────
 // Админ выделяет кусок главы и жмёт 🔒 — кусок помечается классом ql-sec-<id> (свой формат Quill).
 // При сохранении содержимое таких кусков вырезается из storyText (его читают все!) и кладётся в
 // storySecret/<id> = { chapterId, parts: [html кусков по порядку], uids: [кому можно], names: [их ники] }.
+// Порядок кусков: сначала все из полной версии, потом из краткой.
 // Правила базы отдают storySecret только админам и тем, чей uid в списке. В тексте остаются пустые
 // метки ql-sec-<id>: у кого есть доступ — туда возвращается текст, у остальных — плашка «🔒 скрыто».
 const SEC = /(?:^|\s)ql-sec-([A-Za-z0-9]+)(?:\s|$)/;
@@ -379,6 +485,15 @@ const who = (s) => (s.names && s.names.length ? s.names.join(", ") : "тольк
 const newSecId = () => { const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; let r = ""; for (const b of crypto.getRandomValues(new Uint8Array(16))) r += a[b % 62]; return r; };
 const canSecrets = isAdmin || !!(me && me.isMember);
 const secCache = new Map();
+// Сколько кусков каждого секрета в тексте (нужно, чтобы краткая версия брала свои куски после полной)
+function countSecrets(html) {
+  const seen = new Map();
+  if (!html || !html.includes("ql-sec-")) return seen;
+  const box = document.createElement("div");
+  box.innerHTML = cleanHtml(html);
+  for (const n of secretNodes(box)) seen.set(secOf(n), (seen.get(secOf(n)) || 0) + 1);
+  return seen;
+}
 // Скрытые куски главы, доступные мне: { id: { parts, uids, names } }. strict — ошибку не глотать (для редактора)
 async function loadSecrets(chId, html, strict = false) {
   if (!html || !html.includes("ql-sec-") || !canSecrets) return {};
@@ -393,9 +508,9 @@ async function loadSecrets(chId, html, strict = false) {
   secCache.set(chId, out);
   return out;
 }
-// Чтение: вернуть доступные куски на место, остальные закрыть плашкой
-function showSecrets(body, secrets) {
-  const seen = new Map();
+// Чтение: вернуть доступные куски на место, остальные закрыть плашкой. seen — сколько кусков уже было раньше
+function showSecrets(body, secrets, seen = new Map()) {
+  const tagged = new Set();   // подпись «кому видно» — у первого куска каждого секрета в этом тексте
   for (const n of secretNodes(body)) {
     const id = secOf(n), s = secrets[id], i = seen.get(id) || 0;
     seen.set(id, i + 1);
@@ -403,7 +518,7 @@ function showSecrets(body, secrets) {
       n.innerHTML = cleanHtml((s.parts || [])[i] || "");
       n.classList.add("st-secret");
       n.title = "Видят: " + who(s);
-      if (i === 0) n.prepend(el("span", "st-secret-tag", "🔒 " + who(s)));
+      if (!tagged.has(id)) { tagged.add(id); n.prepend(el("span", "st-secret-tag", "🔒 " + who(s))); }
       continue;
     }
     const prev = n.previousSibling;
@@ -413,11 +528,10 @@ function showSecrets(body, secrets) {
   }
 }
 // Редактор: вставить скрытые куски обратно в текст
-function fillSecrets(html, secrets) {
+function fillSecrets(html, secrets, seen = new Map()) {
   if (!html.includes("ql-sec-")) return html;
   const box = document.createElement("div");
   box.innerHTML = cleanHtml(html);
-  const seen = new Map();
   for (const n of secretNodes(box)) {
     const id = secOf(n), i = seen.get(id) || 0;
     seen.set(id, i + 1);
@@ -425,51 +539,69 @@ function fillSecrets(html, secrets) {
   }
   return box.innerHTML;
 }
-// Сохранение: вырезать скрытые куски из текста → { html: открытый текст, parts: { id: [html...] } }
-function splitSecrets(html) {
-  const parts = {};
-  if (!html.includes("ql-sec-")) return { html, parts };
+// Сохранение: вырезать скрытые куски из текста → { html: открытый текст }, куски дописываются в parts { id: [html...] }
+function splitSecrets(html, parts) {
+  if (!html.includes("ql-sec-")) return html;
   const box = document.createElement("div");
   box.innerHTML = html;
   for (const n of secretNodes(box)) {
     (parts[secOf(n)] ||= []).push(cleanHtml(n.innerHTML));
     n.textContent = "";
   }
-  return { html: box.innerHTML, parts };
+  return box.innerHTML;
 }
 
+// ───── Чтение главы: полная или краткая версия ─────
 let chList = [], chIdx = 0, chToken = 0;
+let mode = (() => { try { return localStorage.getItem("lum_story_mode") === "short" ? "short" : "full"; } catch (e) { return "full"; } })();
 async function showChapter() {
   const ch = chList[chIdx];
-  const br = get(ch.parentId);
-  $("chTitle").textContent = ch.name;
-  $("chMeta").textContent = (br ? br.name + " · " : "") + "Глава " + (chIdx + 1) + " из " + chList.length + (ch.createdAt ? " · " + fmt(ch.createdAt) : "");
+  $("chTitle").textContent = ch.title || ch.name;
+  $("chMeta").textContent = whereLine(ch) + " · " + (chIdx + 1) + " из " + chList.length + (ch.createdAt ? " · " + day(ch.createdAt) : "");
+  const dot = dotOf(ch);
+  $("chModal").style.setProperty("--dot", dot || "var(--accent)");
+  $("chHeroes").textContent = "";
+  if (ch.heroes && ch.heroes.length) $("chHeroes").append(el("span", "muted", "В главе:"), heroRow(ch.heroes, 12));
   $("chPrev").disabled = chIdx === 0;
   $("chNext").disabled = chIdx === chList.length - 1;
   $("chEdit").classList.toggle("hidden", !isAdmin);
-  $("chBody").textContent = "Загружаю…";
   const token = ++chToken;
-  const html = await loadText(ch.id);
-  const secrets = await loadSecrets(ch.id, html);
+  if (!textCache.has(ch.id)) { $("chModes").classList.add("hidden"); $("chBody").textContent = "Загружаю…"; }
+  const t = await loadText(ch.id);
+  const secrets = await loadSecrets(ch.id, t.html + t.short);
   if (token !== chToken) return;   // успели перелистнуть
+  const m = t.short ? mode : "full";
+  $("chModes").classList.toggle("hidden", !t.short);
+  $("chFull").classList.toggle("on", m === "full");
+  $("chShort").classList.toggle("on", m === "short");
+  const html = m === "short" ? t.short : t.html;
   $("chBody").textContent = "";
   if (html) {
     const { wrap, body } = richView(html);
-    showSecrets(body, secrets);
+    showSecrets(body, secrets, m === "short" ? countSecrets(t.html) : new Map());
     $("chBody").append(wrap);
-  } else $("chBody").append(el("p", "muted", "Текст главы пока пуст."));
-  $("chModal").querySelector(".modal-box").scrollTop = 0;
+  } else $("chBody").append(el("p", "muted", m === "short" ? "Краткая версия пока пуста." : "Текст главы пока пуст."));
 }
+function setMode(m) {
+  if (mode === m) return;
+  mode = m;
+  try { localStorage.setItem("lum_story_mode", m); } catch (e) { /* ничего */ }
+  showChapter();
+}
+$("chFull").onclick = () => setMode("full");
+$("chShort").onclick = () => setMode("short");
 function openChapter(ch) {
   chList = kids(ch.parentId, "chapter");
   chIdx = Math.max(0, chList.findIndex((c) => c.id === ch.id));
   show("chModal");
   showChapter();
+  $("chModal").querySelector(".modal-box").scrollTop = 0;
 }
 const step = (d) => {
   const n = chIdx + d;
   if (n < 0 || n >= chList.length) return;
   chIdx = n; showChapter();
+  $("chModal").querySelector(".modal-box").scrollTop = 0;
 };
 $("chPrev").onclick = () => step(-1);
 $("chNext").onclick = () => step(1);
@@ -482,9 +614,10 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ───── Редактор главы (Quill подгружается только админам) ─────
-let quill = null, ed = null, draft = null;
+// Два редактора: полная версия (#quill) и краткая (#quillShort), переключаются вкладками.
+let quill = null, quillShort = null, ed = null, draft = null;
 async function getQuill() {
-  if (quill) return quill;
+  if (quill) return;
   if (!window.Quill) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
@@ -501,60 +634,151 @@ async function getQuill() {
   // свой формат «скрытый кусок»: класс ql-sec-<id> (класс на ql- переживает очистку HTML)
   const P = Quill.import("parchment");
   Quill.register(new P.ClassAttributor("ql-sec", "ql-sec", { scope: P.Scope.INLINE }), true);
-  quill = createAnketaEditor("#quill", (t) => { $("edStatus").textContent = t; });
-  // кнопка 🔒 в панели редактора
-  const grp = el("span", "ql-formats");
-  const b = el("button", "st-sec-btn", "🔒");
-  b.type = "button"; b.title = "Скрыть выделенный текст от других";
-  b.onclick = openSecretPicker;
-  grp.append(b);
-  quill.getModule("toolbar").container.append(grp);
-  return quill;
+  const status = (t) => { $("edStatus").textContent = t; };
+  quill = createAnketaEditor("#quill", status);
+  quillShort = createAnketaEditor("#quillShort", status);
+  for (const q of [quill, quillShort]) {   // кнопка 🔒 в панели каждого редактора
+    const grp = el("span", "ql-formats");
+    const b = el("button", "st-sec-btn", "🔒");
+    b.type = "button"; b.title = "Скрыть выделенный текст от других";
+    b.onclick = () => openSecretPicker(q);
+    grp.append(b);
+    q.getModule("toolbar").container.append(grp);
+  }
+  quillShort.on("text-change", (d, old, source) => { if (source !== "silent" && draft) draft.changed(); });
 }
-async function openChapterEditor(parentId, ch) {
+function setTab(t) {
+  ed.tab = t;
+  $("edFullWrap").classList.toggle("hidden", t !== "full");
+  $("edShortWrap").classList.toggle("hidden", t !== "short");
+  $("edTabFull").classList.toggle("on", t === "full");
+  $("edTabShort").classList.toggle("on", t === "short");
+}
+$("edTabFull").onclick = () => setTab("full");
+$("edTabShort").onclick = () => setTab("short");
+const edLabel = () => { $("edPreview").textContent = "На карточке: " + chLabel({ kind: $("edKind").value, num: $("edNum").value.trim() }); };
+$("edKind").addEventListener("change", edLabel);
+$("edNum").addEventListener("input", edLabel);
+const syncDot = () => { $("edDot").disabled = !$("edDotOn").checked; };
+$("edDotOn").addEventListener("change", syncDot);
+
+// Подсказка номера для новой главы: следующий после последней главы этого акта (01 → 02)
+function nextNum(actId) {
+  const last = kids(actId, "chapter").filter((c) => c.kind !== "filler" && /^\d+$/.test(c.num || "")).pop();
+  if (!last) return "";
+  return String(+last.num + 1).padStart(last.num.length, "0");
+}
+
+// Участники: список персонажей с галочками
+function drawHeroSum() {
+  $("edHeroSum").textContent = ed.heroes.length ? ed.heroes.map((h) => heroNow(h).name).join(", ") : "никого";
+}
+function drawHeroPick() {
+  const box = $("edHeroList");
+  box.textContent = "";
+  if (!chars) { box.append(el("p", "muted", "Загружаю персонажей…")); return; }
+  const f = $("edHeroSearch").value.trim().toLowerCase();
+  const list = [...chars.values()];
+  for (const h of ed.heroes) if (!chars.has(h.id)) list.push(h);   // персонаж в архиве — всё равно показываем
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  let shown = 0;
+  for (const h of list) {
+    if (f && !h.name.toLowerCase().includes(f)) continue;
+    shown++;
+    const lab = el("label", "check st-hero-opt");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = ed.heroes.some((x) => x.id === h.id);
+    cb.onchange = () => {
+      if (cb.checked) ed.heroes.push({ id: h.id, name: h.name, avatar: h.avatar || "" });
+      else ed.heroes = ed.heroes.filter((x) => x.id !== h.id);
+      drawHeroSum();
+      if (draft) draft.changed();
+    };
+    lab.append(cb, heroAva(h), document.createTextNode(h.name));
+    box.append(lab);
+  }
+  if (!shown) box.append(el("p", "muted", f ? "Никого не нашлось." : "Персонажей пока нет."));
+}
+$("edHeroSearch").addEventListener("input", drawHeroPick);
+
+async function openChapterEditor(actId, ch) {
   if (draft) { draft.stop(); draft = null; }
-  ed = { id: ch ? ch.id : "", parentId, secrets: {}, loaded: [] };
+  ed = { id: ch ? ch.id : "", parentId: actId, secrets: {}, loaded: [], heroes: ch && ch.heroes ? ch.heroes.map((h) => ({ ...h })) : [], tab: "full" };
+  const sec = sectionOf(get(actId));
   $("edHead").textContent = T.chapter[ch ? 1 : 0];
-  $("edName").value = ch ? ch.name : "";
+  $("edKind").value = ch && ch.kind === "filler" ? "filler" : "chapter";
+  $("edNum").value = ch ? ch.num || "" : nextNum(actId);
+  $("edTitle").value = ch ? ch.title || ch.name || "" : "";
+  $("edDesc").value = ch ? ch.desc || "" : "";
+  $("edDotOn").checked = !!(ch && COLOR.test(ch.dot || ""));
+  $("edDot").value = ch && COLOR.test(ch.dot || "") ? ch.dot : "#8fb4ff";
+  syncDot();
+  $("edFeat").checked = !!(ch && sec && sec.featured === ch.id);
+  $("edFeatText").textContent = "Показывать на карточке сюжета" + (sec ? " «" + sec.name + "»" : "");
+  $("edHeroSearch").value = "";
+  $("edHeroBox").open = false;
+  edLabel();
+  drawHeroSum();
+  drawHeroPick();
+  loadChars().then(() => { if (ed) { drawHeroPick(); drawHeroSum(); } });
   $("edErr").textContent = ""; $("edStatus").textContent = "Открываю редактор…";
   $("edDel").classList.toggle("hidden", !ch);
   $("edSave").disabled = true;
   show("edModal");
   try {
-    const q = await getQuill();
-    q.setText("");
-    const html = ch ? await loadText(ch.id) : "";
+    await getQuill();
+    setTab("full");
+    quill.setText(""); quillShort.setText("");
+    const t = ch ? await loadText(ch.id) : { html: "", short: "" };
     if (ch) secCache.delete(ch.id);   // свежие скрытые куски: вдруг правил другой админ
-    const secrets = ch ? await loadSecrets(ch.id, html, true) : {};
+    const secrets = ch ? await loadSecrets(ch.id, t.html + t.short, true) : {};
     for (const [id, s] of Object.entries(secrets)) ed.secrets[id] = { uids: s.uids || [], names: s.names || [] };
     ed.loaded = Object.keys(secrets);
-    if (html) setEditorHtml(q, fillSecrets(html, secrets));
-    // Черновик главы: у правки — свой для главы, у новой — для ветки, куда она добавляется
+    const seen = new Map();   // куски краткой версии идут после кусков полной
+    if (t.html) setEditorHtml(quill, fillSecrets(t.html, secrets, seen));
+    if (t.short) setEditorHtml(quillShort, fillSecrets(t.short, secrets, seen));
+    // Черновик главы: у правки — свой для главы, у новой — для акта, куда она добавляется
     draft = startDraft({
-      key: "chapter:" + (ch ? ch.id : "new:" + parentId), uid: me.user.uid, quill: q, ids: ["edName"], after: $("edHead"),
-      extra: { get: () => ed.secrets, set: (v) => { ed.secrets = v || {}; } }
+      key: "chapter:" + (ch ? ch.id : "new:" + actId), uid: me.user.uid, quill, after: $("edHead"),
+      ids: ["edKind", "edNum", "edTitle", "edDesc", "edDotOn", "edDot", "edFeat"],
+      extra: {
+        get: () => ({ s: ed.secrets, h: ed.heroes, short: quillShort.getContents().ops }),
+        set: (v) => {
+          if (!v) return;
+          ed.secrets = v.s || {};
+          ed.heroes = v.h || [];
+          if (v.short) quillShort.setContents(v.short, "silent");
+          edLabel(); syncDot(); drawHeroSum(); drawHeroPick();
+        }
+      }
     });
     $("edStatus").textContent = "";
     $("edSave").disabled = false;
   } catch (e) { $("edStatus").textContent = "Ошибка: " + e.message; }
 }
 $("edSave").onclick = async () => {
-  const name = $("edName").value.trim();
-  const { empty, html: full } = readEditor(quill);
-  const { html, parts } = splitSecrets(full);
-  if (!name) { $("edErr").textContent = "Нужно название главы."; return; }
-  if (empty) { $("edErr").textContent = "Текст главы пустой."; return; }
+  const title = $("edTitle").value.trim();
+  if (!title) { $("edErr").textContent = "Нужно название главы."; return; }
+  const kind = $("edKind").value === "filler" ? "filler" : "chapter";
+  const num = $("edNum").value.trim();
+  const parts = {};
+  const html = splitSecrets(readEditor(quill).html, parts);
+  const short = splitSecrets(readEditor(quillShort).html, parts);
+  const dot = $("edDotOn").checked && COLOR.test($("edDot").value) ? $("edDot").value : "";
+  const heroes = ed.heroes.map((h) => ({ id: h.id, name: heroNow(h).name || "?", avatar: heroNow(h).avatar || "" }));
+  const data = { type: "chapter", parentId: ed.parentId, name: chLabel({ kind, num }), title, kind, num, desc: $("edDesc").value.trim(), dot, heroes, image: "" };
   $("edSave").disabled = true;
   try {
     const batch = writeBatch(db);
     let id = ed.id;
-    if (id) batch.update(doc(db, "story", id), { name, updatedAt: serverTimestamp() });
+    if (id) batch.update(doc(db, "story", id), { ...data, updatedAt: serverTimestamp() });
     else {
       const ref = doc(collection(db, "story"));
       id = ref.id;
-      batch.set(ref, { type: "chapter", parentId: ed.parentId, name, desc: "", image: "", order: Date.now(), createdAt: serverTimestamp() });
+      batch.set(ref, { ...data, order: Date.now(), createdAt: serverTimestamp() });
     }
-    batch.set(doc(db, "storyText", id), { html });
+    batch.set(doc(db, "storyText", id), { html, short });
     const sec = {};
     for (const [sid, p] of Object.entries(parts)) {
       const s = ed.secrets[sid] || { uids: [], names: [] };
@@ -562,9 +786,16 @@ $("edSave").onclick = async () => {
       batch.set(doc(db, "storySecret", sid), sec[sid]);
     }
     for (const sid of ed.loaded) if (!parts[sid]) batch.delete(doc(db, "storySecret", sid));   // кусок открыли или стёрли
+    // какая глава стоит на карточке сюжета
+    const s = sectionOf(get(ed.parentId));
+    if (s) {
+      const want = $("edFeat").checked;
+      if (want && s.featured !== id) batch.update(doc(db, "story", s.id), { featured: id });
+      else if (!want && s.featured === id) batch.update(doc(db, "story", s.id), { featured: "" });
+    }
     await batch.commit();
     if (draft) { draft.clear(); draft = null; }
-    textCache.set(id, html);
+    textCache.set(id, { html, short });
     secCache.set(id, sec);
     hide("edModal");
     await load();
@@ -584,7 +815,7 @@ $("edDel").onclick = async () => {
 };
 
 // ───── Окно «кому показать скрытый кусок» ─────
-let pk = null, players = null;   // pk = { range, id, isNew }
+let pk = null, players = null;   // pk = { q, range, id, isNew }
 async function loadPlayers() {
   if (players) return players;
   const s = await getDocs(collection(db, "users"));
@@ -593,12 +824,12 @@ async function loadPlayers() {
     .sort((a, b) => a.nick.localeCompare(b.nick));
   return players;
 }
-async function openSecretPicker() {
-  const range = quill.getSelection(true);
-  const cur = range ? quill.getFormat(range)["ql-sec"] : null;
+async function openSecretPicker(q) {
+  const range = q.getSelection(true);
+  const cur = range ? q.getFormat(range)["ql-sec"] : null;
   if (Array.isArray(cur)) { $("edStatus").textContent = "Выделение задевает разные скрытые куски — выдели что-то одно."; return; }
   if (!cur && (!range || !range.length)) { $("edStatus").textContent = "Сначала выдели текст, который нужно скрыть."; return; }
-  pk = { range, id: cur || newSecId(), isNew: !cur };
+  pk = { q, range, id: cur || newSecId(), isNew: !cur };
   const chosen = (ed.secrets[pk.id] || { uids: [], names: [] });
   $("scHead").textContent = pk.isNew ? "Скрыть текст" : "Скрытый текст";
   $("scOk").textContent = pk.isNew ? "Скрыть" : "Сохранить";
@@ -625,7 +856,7 @@ $("scOk").onclick = () => {
   if (!pk) return;
   const boxes = [...$("scList").querySelectorAll("input:checked")];
   ed.secrets[pk.id] = { uids: boxes.map((b) => b.value), names: boxes.map((b) => b.dataset.nick) };
-  if (pk.isNew) quill.formatText(pk.range.index, pk.range.length, "ql-sec", pk.id, "user");
+  if (pk.isNew) pk.q.formatText(pk.range.index, pk.range.length, "ql-sec", pk.id, "user");
   else if (draft) draft.changed();
   $("edStatus").textContent = "Скрыто. Увидят: " + who(ed.secrets[pk.id]) + ". Не забудь сохранить главу.";
   pk = null;
@@ -633,11 +864,13 @@ $("scOk").onclick = () => {
 };
 $("scOff").onclick = () => {
   if (!pk) return;
-  let pos = 0;   // снять метку со всех кусков этого секрета
-  for (const op of quill.getContents().ops) {
-    const len = typeof op.insert === "string" ? op.insert.length : 1;
-    if (op.attributes && op.attributes["ql-sec"] === pk.id) quill.formatText(pos, len, "ql-sec", false, "user");
-    pos += len;
+  for (const q of [quill, quillShort]) {   // снять метку со всех кусков этого секрета в обеих версиях
+    let pos = 0;
+    for (const op of q.getContents().ops) {
+      const len = typeof op.insert === "string" ? op.insert.length : 1;
+      if (op.attributes && op.attributes["ql-sec"] === pk.id) q.formatText(pos, len, "ql-sec", false, "user");
+      pos += len;
+    }
   }
   delete ed.secrets[pk.id];
   $("edStatus").textContent = "Кусок снова виден всем. Не забудь сохранить главу.";
@@ -656,5 +889,10 @@ for (const id of ["chModal", "fmModal", "edModal", "scModal"]) {
 }
 
 // ───── Старт ─────
-try { await load(); render(); }
-catch (e) { $("stage").textContent = "Не удалось загрузить сюжет: " + e.message; }
+try {
+  await load();
+  path = readHash();
+  render();
+  // у каких-то глав есть участники — подтянем их свежие аватарки
+  if (items.some((c) => c.heroes && c.heroes.length)) loadChars().then(render);
+} catch (e) { $("stage").textContent = "Не удалось загрузить сюжет: " + e.message; }

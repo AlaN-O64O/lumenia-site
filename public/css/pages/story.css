@@ -1,6 +1,6 @@
-/* ═══ СЮЖЕТ: разделы → ветки → хронология глав ═══ */
+/* ═══ СЮЖЕТ: сюжеты → папки → акты (раскрываются на месте) → главы ═══ */
 .story-page { padding-bottom: 60px; }
-.story-stage { margin-top: 12px; }
+.story-stage { margin-top: 12px; display: flex; flex-direction: column; gap: 22px; }
 
 /* Общее */
 .st-name { font-size: 20px; font-weight: 700; }
@@ -9,6 +9,7 @@
 .st-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .st-cur { margin-top: 8px; font-size: 14px; color: var(--accent); }
 .st-cur-lab { color: var(--muted); }
+.st-cur-t { margin-top: 2px; color: var(--text); opacity: .85; font-size: 13px; }
 .st-new {
   margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
   letter-spacing: .04em; background: var(--accent); color: var(--on-accent, #fff); vertical-align: middle;
@@ -16,7 +17,7 @@
 }
 @keyframes st-pulse { 50% { opacity: .6; } }
 
-/* Кнопки админа на карточке: ◀ ▶ ✎ */
+/* Кнопки админа на карточке: ◀ ▶ ✎ (на телефоне ▲ ▼ ✎) */
 .st-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }
 .st-tool {
   width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; font-size: 13px; line-height: 1;
@@ -32,46 +33,7 @@
 }
 .st-add:hover { border-color: var(--accent); color: var(--accent); }
 
-/* ── ТЕЛЕФОН: лента вниз, ветки раскрываются под выбранным ── */
-.st-list { display: flex; flex-direction: column; gap: 14px; }
-.st-banner {
-  position: relative; display: flex; align-items: center; gap: 14px; padding: 16px;
-  background: var(--panel); border: 2px solid var(--card-line); border-radius: 20px;
-  color: var(--text); cursor: pointer; transition: border-color .2s, transform .2s;
-}
-.st-banner:hover, .st-banner.on { border-color: var(--accent); }
-.st-ico {
-  flex: none; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: var(--field);
-  border: 2px solid var(--card-line); display: grid; place-items: center; font-size: 24px; color: var(--accent);
-}
-.st-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.st-bt { min-width: 0; flex: 1; padding-right: 30px; }
-.st-chev { flex: none; color: var(--muted); font-size: 22px; transition: transform .25s; }
-.st-banner.on .st-chev { transform: rotate(90deg); }
-.st-sub {
-  margin: 12px 0 4px 16px; padding-left: 14px; border-left: 2px solid var(--card-line);
-  display: flex; flex-direction: column; gap: 12px;
-}
-.st-line { padding: 4px 0; }
-.st-ch { position: relative; padding: 12px 40px 12px 38px; cursor: pointer; border-radius: 12px; }
-.st-ch:hover { background: var(--panel-hover); }
-.st-ch::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--card-line); }
-.st-ch.is-first::before { top: 50%; }
-.st-ch.is-last::before { bottom: 50%; }
-.st-ch.is-first.is-last::before { display: none; }
-.st-ch::after {
-  content: ""; position: absolute; left: 2px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
-  border-radius: 50%; border: 3px solid var(--accent); background: var(--panel-solid, var(--bg));
-  transition: transform .2s, background .2s;
-}
-.st-ch:hover::after { background: var(--accent); transform: scale(1.15); }
-.st-ch.cur::after { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.st-ch-t { font-weight: 600; }
-.st-ch-d { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.st-ch .st-tools { top: 50%; right: 4px; transform: translateY(-50%); }
-.st-line .st-add { margin: 8px 0 0 30px; min-height: 48px; border-radius: 14px; }
-
-/* ── КОМПЬЮТЕР: карточки вправо-влево, сверху «хлебные крошки» ── */
+/* «Хлебные крошки»: ‹ Разделы › Сюжет › Папка */
 .story-crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
 .crumb {
   margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 14px;
@@ -81,11 +43,10 @@
 .crumb.cur { border-color: var(--accent); cursor: default; }
 .crumb-sep { color: var(--muted); }
 
-.st-row, .st-tl { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
-.st-row { gap: 22px; padding: 12px 6px 22px; }
+/* ── Сюжеты и папки: сетка больших карточек ── */
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; padding: 6px 4px; }
 .st-card {
-  position: relative; flex: none; width: 270px; aspect-ratio: 2 / 3; scroll-snap-align: start;
-  display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
+  position: relative; aspect-ratio: 2 / 3; display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
   background: var(--panel); border: 3px solid var(--card-line); border-radius: 28px;
   transition: transform .2s, border-color .2s, box-shadow .2s;
 }
@@ -96,30 +57,115 @@
 }
 .st-card-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
 .st-card-info { padding: 12px 16px 14px; min-height: 0; overflow: hidden; }
-.st-row > .st-add { flex: none; width: 270px; aspect-ratio: 2 / 3; border-radius: 28px; font-size: 18px; scroll-snap-align: start; }
+.st-badge {   /* «Папка» в углу карточки */
+  position: absolute; top: 10px; left: 10px; z-index: 2; padding: 2px 10px; border-radius: 999px;
+  background: rgba(0,0,0,.6); color: #fff; font-size: 12px; letter-spacing: .04em;
+}
+.st-grid > .st-add { aspect-ratio: 2 / 3; border-radius: 28px; font-size: 18px; }
 
-/* Хронология на компьютере: простые карточки на линии */
-.st-tl { gap: 16px; padding: 12px 6px 22px; }
-.st-tc { position: relative; flex: none; width: 210px; padding-top: 24px; scroll-snap-align: start; cursor: pointer; }
-.st-tc::before { content: ""; position: absolute; top: 7px; left: -8px; right: -8px; height: 2px; background: var(--card-line); }
-.st-tc.is-first::before { left: 14px; }
-.st-tc.is-last::before { right: calc(100% - 14px); }
-.st-tc.is-first.is-last::before { display: none; }
-.st-tc::after {
-  content: ""; position: absolute; top: 0; left: 6px; width: 16px; height: 16px; border-radius: 50%;
-  border: 3px solid var(--accent); background: var(--panel-solid, var(--bg)); transition: transform .2s, background .2s;
+/* Плитки «+ Добавить папку / акт» внизу уровня */
+.st-adds { display: flex; gap: 14px; flex-wrap: wrap; }
+.st-adds .st-add { flex: 1 1 200px; }
+
+/* ── Акты: полоса с картинкой, раскрывается гармошкой ── */
+.st-acts { display: flex; flex-direction: column; gap: 16px; }
+.st-act {
+  background: var(--panel); border: 2px solid var(--card-line); border-radius: 24px; overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
 }
-.st-tc:hover::after { background: var(--accent); transform: scale(1.15); }
-.st-tc.cur::after { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.st-tc-box {
-  position: relative; background: var(--panel); border: 2px solid var(--card-line); border-radius: 16px;
-  padding: 12px 14px; min-height: 92px; transition: transform .2s, border-color .2s;
+.st-act.open { border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+.st-act-head { position: relative; display: flex; align-items: center; gap: 18px; padding: 14px 20px 14px 14px; cursor: pointer; }
+.st-act-head:hover .st-act-pic { border-color: var(--accent); }
+.st-act-pic {
+  flex: none; width: 220px; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0d0a14;
+  border: 2px solid var(--card-line); display: grid; place-items: center; font-size: 48px; color: var(--accent);
+  transition: border-color .2s;
 }
-.st-tc:hover .st-tc-box { transform: translateY(-3px); border-color: var(--accent); }
-.st-tc-n { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
-.st-tc .st-tools { top: 6px; right: 6px; }
-.st-tc .st-tool { width: 26px; height: 26px; font-size: 11px; }
-.st-tl > .st-add { flex: none; width: 160px; align-self: flex-start; margin-top: 24px; min-height: 92px; border-radius: 16px; }
+.st-act-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-act-info { flex: 1; min-width: 0; }
+.st-act-head:has(> .st-tools) .st-act-info { padding-right: 110px; }
+.st-act-name { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.st-act-name.solo { font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--text); }   /* без полного названия */
+.st-act-title { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.st-act-count { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.st-chev { flex: none; color: var(--muted); font-size: 28px; line-height: 1; transition: transform .25s; }
+.st-act.open .st-chev { transform: rotate(90deg); color: var(--accent); }
+.st-act-head .st-tools { top: 12px; right: 52px; }
+.st-act-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ease; }
+.st-act.open .st-act-body { grid-template-rows: 1fr; }
+.st-act-inner { overflow: hidden; min-height: 0; }
+.st-act:not(.open) .st-act-inner { visibility: hidden; transition: visibility 0s .35s; }   /* закрытые главы не ловят Tab */
+.st-act-inner > .muted { margin: 0; padding: 14px 18px 18px; border-top: 1px solid var(--card-line); }
+
+/* ── Главы внутри акта: карточки ── */
+.st-chaps {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;
+  padding: 16px; border-top: 1px solid var(--card-line);
+}
+.st-chap {
+  --dot: var(--accent);
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 16px 16px 12px;
+  overflow: hidden; cursor: pointer; background: var(--panel); border: 2px solid var(--card-line); border-radius: 18px;
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+.st-chap::before {   /* цветная полоска сверху — в цвет точки */
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--dot); opacity: .85;
+}
+.st-chap:hover { transform: translateY(-3px); border-color: var(--dot); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+.st-chap.filler { border-style: dashed; }
+.st-chap-top {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: 12px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.st-chap:has(> .st-tools) .st-chap-top { padding-right: 92px; }
+.st-chap-top .st-new { margin-left: 0; }
+.st-chap-n { white-space: nowrap; }
+.st-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 8px var(--dot); }
+.st-chap.cur .st-dot { animation: st-glow 2s ease-in-out infinite; }   /* последняя глава акта */
+@keyframes st-glow { 50% { box-shadow: 0 0 2px var(--dot), 0 0 16px var(--dot); transform: scale(1.2); } }
+.st-chap-t { font-size: 17px; font-weight: 700; line-height: 1.25; }
+.st-chap-desc { color: var(--muted); font-size: 13px; white-space: pre-line; }
+.st-chap-foot { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 8px; }
+.st-chap-d { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.st-chap .st-tools { top: 10px; right: 8px; }
+.st-chap .st-tool, .st-act-head .st-tool { width: 26px; height: 26px; font-size: 11px; }
+.st-chaps > .st-add { min-height: 150px; border-radius: 18px; }
+
+/* Кружки участников главы */
+.st-heroes { display: flex; align-items: center; }
+.st-hero {
+  flex: none; width: 28px; height: 28px; margin-left: -8px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--accent);
+  background: var(--field); border: 2px solid var(--panel-solid, var(--bg));
+}
+.st-hero:first-child { margin-left: 0; }
+.st-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-hero-more { font-size: 11px; color: var(--muted); }
+
+/* ── Телефон: всё в один столбик, карточки — строками ── */
+@media (max-width: 799px) {
+  .st-grid { grid-template-columns: 1fr; gap: 12px; padding: 0; }
+  .st-card {
+    aspect-ratio: auto; flex-direction: row; align-items: center; gap: 14px; padding: 12px;
+    border-width: 2px; border-radius: 20px;
+  }
+  .st-card:has(> .st-tools), .st-chap:has(> .st-tools), .st-act-head:has(> .st-tools) { padding-bottom: 48px; }
+  .st-card-pic {
+    flex: none; width: 64px; height: 64px; border: 2px solid var(--card-line); border-radius: 50%; font-size: 26px;
+  }
+  .st-card-info { padding: 0; }
+  .st-name { font-size: 17px; }
+  .st-badge { top: 6px; left: 6px; padding: 1px 7px; font-size: 10px; }
+  .st-grid > .st-add { aspect-ratio: auto; min-height: 64px; border-radius: 20px; font-size: 16px; }
+  .st-tools, .st-act-head .st-tools, .st-chap .st-tools { top: auto; bottom: 10px; right: 12px; }
+  .st-act-head { gap: 12px; padding: 12px 14px 12px 12px; }
+  .st-act-head:has(> .st-tools) .st-act-info, .st-chap:has(> .st-tools) .st-chap-top { padding-right: 0; }
+  .st-act-pic { width: 72px; aspect-ratio: 1; border-radius: 14px; font-size: 28px; }
+  .st-act-title, .st-act-name.solo { font-size: 18px; }
+  .st-chaps { grid-template-columns: 1fr; padding: 12px; gap: 10px; }
+  .st-chap, .st-chaps > .st-add { min-height: 0; }
+  .st-chaps > .st-add { min-height: 56px; }
+}
 
 /* ── Плавные переходы между уровнями (View Transitions) ── */
 ::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); }
@@ -134,13 +180,13 @@
 .story-nav .story-spacer { flex: 1; }
 .story-nav button:disabled { opacity: .35; cursor: default; }
 .story-thumb { width: 90px; height: 90px; object-fit: cover; border-radius: 14px; }
-#fmModal textarea {
+#fmModal textarea, #edModal textarea {
   width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 8px; resize: vertical;
   font-size: 16px; font-family: inherit; background: var(--field); color: var(--text);
 }
 
 /* Скрытый текст главы */
-#quill [class*="ql-sec-"] {   /* в редакторе: видно, что кусок скрыт */
+#quill [class*="ql-sec-"], #quillShort [class*="ql-sec-"] {   /* в редакторе: видно, что кусок скрыт */
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   outline: 1px dashed var(--accent); border-radius: 3px;
 }
@@ -156,5 +202,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .st-new, .story-stage.nvt > *, .modal-box { animation: none !important; }
-  .st-card, .st-banner, .st-tc-box, .st-chev { transition: none !important; }
+  .st-card, .st-chap, .st-act, .st-act-body, .st-chev { transition: none !important; }
+  .st-chap.cur .st-dot { animation: none !important; }
 }
+/* Окно главы: подпись, участники, вкладки «Полная / Краткая» */
+.st-ch-meta { display: flex; align-items: center; gap: 8px; }
+.st-ch-meta::before {
+  content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--dot, var(--accent)); box-shadow: 0 0 8px var(--dot, var(--accent));
+}
+#chTitle { margin-top: 6px; }
+.st-ch-heroes { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: 14px; }
+.st-ch-heroes:empty { display: none; }
+.st-ch-heroes .st-hero { width: 32px; height: 32px; }
+.st-tabs { display: inline-flex; gap: 4px; padding: 4px; margin: 10px 0; border-radius: 999px; background: var(--field); }
+.st-tabs.hidden { display: none; }
+.st-tab { margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 14px; background: transparent; color: var(--muted); }
+.st-tab.on { background: var(--accent); color: var(--on-accent, #fff); }
+
+/* Редактор главы */
+.st-ed-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.st-ed-row select { width: auto; margin: 0; }
+.st-ed-row #edNum { width: 190px; margin: 0; }
+.st-ed-row input[type="color"] { width: 46px; height: 34px; padding: 2px; margin: 0; border-radius: 8px; cursor: pointer; }
+.st-ed-row input[type="color"]:disabled { opacity: .35; cursor: default; }
+.st-ed-heroes { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--panel); }
+.st-ed-heroes summary { cursor: pointer; }
+.st-hero-pick { max-height: 240px; overflow-y: auto; }
+.st-hero-opt .st-hero { width: 24px; height: 24px; margin: 0; }

@@ -22,8 +22,13 @@
   <div id="chModal" class="modal hidden">
     <div class="modal-box big">
       <button class="modal-close" data-close>×</button>
+      <div id="chMeta" class="m-meta st-ch-meta"></div>
       <h2 id="chTitle"></h2>
-      <div id="chMeta" class="m-meta"></div>
+      <div id="chHeroes" class="st-ch-heroes"></div>
+      <div id="chModes" class="st-tabs hidden">
+        <button id="chFull" type="button" class="st-tab on">Полная версия</button>
+        <button id="chShort" type="button" class="st-tab">Краткая версия</button>
+      </div>
       <div id="chBody"></div>
       <div class="toolbar story-nav">
         <button id="chPrev" class="small ghost">← Предыдущая</button>
@@ -34,17 +39,19 @@
     </div>
   </div>
 
-  <!-- Раздел или ветка (админы) -->
+  <!-- Сюжет, папка или акт (админы) -->
   <div id="fmModal" class="modal hidden">
     <div class="modal-box big">
       <button class="modal-close" data-close>×</button>
       <h2 id="fmTitle"></h2>
       <input id="fmName" placeholder="Название" maxlength="100">
+      <input id="fmFull" class="hidden" maxlength="150" placeholder="Полное название — например, «Приход гостей — ЧАЕПИТИЕ?!»">
       <textarea id="fmDesc" rows="3" maxlength="300" placeholder="Описание (покажется на карточке)"></textarea>
       <div class="toolbar">
         <img id="fmImg" class="story-thumb hidden" alt="">
         <button id="fmImgBtn" type="button" class="small ghost">Картинка</button>
         <button id="fmImgDel" type="button" class="small ghost hidden">Убрать</button>
+        <span id="fmImgNote" class="muted"></span>
       </div>
       <div id="fmStatus" class="muted"></div>
       <div id="fmErr" style="color:#ff7b7b;min-height:20px"></div>
@@ -60,8 +67,32 @@
     <div class="modal-box big">
       <button class="modal-close" data-close>×</button>
       <h2 id="edHead"></h2>
-      <input id="edName" placeholder="Название главы" maxlength="100">
-      <div id="quill"></div>
+      <div class="st-ed-row">
+        <select id="edKind">
+          <option value="chapter">Глава</option>
+          <option value="filler">Филлер</option>
+        </select>
+        <input id="edNum" maxlength="20" placeholder="Номер: 14, 02.1…">
+        <span id="edPreview" class="muted"></span>
+      </div>
+      <input id="edTitle" maxlength="150" placeholder="Название главы — например, «Мальчик под куполом»">
+      <textarea id="edDesc" rows="2" maxlength="300" placeholder="Короткое описание (покажется на карточке главы)"></textarea>
+      <div class="st-ed-row">
+        <label class="check"><input type="checkbox" id="edDotOn"> Свой цвет точки</label>
+        <input type="color" id="edDot" value="#8fb4ff" title="Цвет точки">
+        <label class="check"><input type="checkbox" id="edFeat"> <span id="edFeatText">Показывать на карточке сюжета</span></label>
+      </div>
+      <details id="edHeroBox" class="st-ed-heroes">
+        <summary>Участники главы: <span id="edHeroSum">никого</span></summary>
+        <input id="edHeroSearch" placeholder="Найти персонажа…" autocomplete="off">
+        <div id="edHeroList" class="checks st-hero-pick"></div>
+      </details>
+      <div class="st-tabs">
+        <button id="edTabFull" type="button" class="st-tab on">Полная версия</button>
+        <button id="edTabShort" type="button" class="st-tab">Краткая версия</button>
+      </div>
+      <div id="edFullWrap"><div id="quill"></div></div>
+      <div id="edShortWrap" class="hidden"><div id="quillShort"></div></div>
       <div id="edStatus" class="muted"></div>
       <div id="edErr" style="color:#ff7b7b;min-height:20px"></div>
       <div class="toolbar">

@@ -479,24 +479,32 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Сюжет: разделы, ветки и главы (story), тексты глав (storyText). Читают все, правят только админы
+    // Сюжет: сюжеты (section), папки (folder; старое 'branch' — тоже папка), акты (act) и главы (chapter) —
+    // коллекция story; тексты глав (полная html и краткая short) — storyText. Читают все, правят только админы
     match /story/{id} {
       allow read: if true;
       allow create, update: if isAdmin()
-        && request.resource.data.type in ['section', 'branch', 'chapter']
+        && request.resource.data.type in ['section', 'branch', 'folder', 'act', 'chapter']
         && request.resource.data.parentId is string
         && request.resource.data.order is number
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 100
         && request.resource.data.desc.size() <= 300
-        && (request.resource.data.image == '' || request.resource.data.image.matches('https://res.cloudinary.com/.*'));
+        && (request.resource.data.image == '' || request.resource.data.image.matches('https://res.cloudinary.com/.*'))
+        && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() <= 150))
+        && (!('kind' in request.resource.data) || request.resource.data.kind in ['chapter', 'filler'])
+        && (!('num' in request.resource.data) || (request.resource.data.num is string && request.resource.data.num.size() <= 20))
+        && (!('dot' in request.resource.data) || (request.resource.data.dot is string && request.resource.data.dot.size() <= 20))
+        && (!('heroes' in request.resource.data) || (request.resource.data.heroes is list && request.resource.data.heroes.size() <= 40))
+        && (!('featured' in request.resource.data) || request.resource.data.featured is string);
       allow delete: if isAdmin();
     }
     match /storyText/{id} {
       allow read: if true;
       allow create, update: if isAdmin()
         && request.resource.data.html is string
-        && request.resource.data.html.size() <= 100000;
+        && request.resource.data.html.size() <= 100000
+        && (!('short' in request.resource.data) || (request.resource.data.short is string && request.resource.data.short.size() <= 100000));
       allow delete: if isAdmin();
     }
     // Скрытые куски глав: видят только админы и игроки из списка uids (их ники — в names)

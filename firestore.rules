@@ -455,7 +455,22 @@ service cloud.firestore {
             // обычный участник может записать владельцем только себя
             && (isAdmin() || request.resource.data.data.get('ownerUids', []) == [request.auth.uid]))
         );
-      allow update: if isAdmin();
+      allow update: if isAdmin()
+        // автор меняет свою заявку на правку, пока её не проверили: только предложенный текст, поля и комментарий.
+        // «Как было» (baseHtml, baseFields), персонаж, версия, статус и дата подачи остаются прежними
+        || (request.auth != null && request.auth.uid == resource.data.authorUid
+            && resource.data.status == 'pending'
+            && resource.data.type == 'anketa'
+            && isOwner(resource.data.charId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['newHtml', 'newFields', 'comment', 'editedAt'])
+            && request.resource.data.editedAt == request.time
+            && request.resource.data.newHtml is string
+            && request.resource.data.newHtml.size() <= 150000
+            && request.resource.data.comment is string
+            && request.resource.data.comment.size() <= 500
+            && ('newFields' in request.resource.data) == ('newFields' in resource.data)
+            && request.resource.data.get('newFields', {}).keys().hasOnly(['name', 'title', 'quote', 'avatar', 'arts']));
+      // автор отзывает заявку (она удаляется), пока её не проверили
       allow delete: if isAdmin() || (
         request.auth != null && request.auth.uid == resource.data.authorUid
         && (resource.data.status == 'pending'

@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, where, serverTimestamp } from "./sdk/firestore.js";
+import { collection, doc, getDocs, deleteDoc, query, where, serverTimestamp } from "./sdk/firestore.js";
 import { el, fmt } from "../lib/dom.js";
 import { richView } from "../lib/rich-view.js";
 
@@ -30,6 +30,21 @@ export function pushNotice(batch, db, uid, type, req, me) {
   }
   if (req.kind) data.title = req.kind;
   batch.set(doc(collection(db, "users", uid, "inbox")), data);
+}
+
+// Автор отзывает свою заявку, пока её не проверили. Заявка удаляется; старые уведомления о ней
+// остаются и при открытии пишут «отозвана или удалена». Возвращает true, если заявка отозвана.
+export async function withdrawRequest(db, id) {
+  if (!confirm("Отозвать заявку? Она удалится вместе с текстом, вернуть её будет нельзя.")) return false;
+  try {
+    await deleteDoc(doc(db, "requests", id));
+    return true;
+  } catch (e) {
+    alert(e.code === "permission-denied"
+      ? "Не удалось отозвать: заявку уже проверили или отозвали раньше."
+      : "Не удалось отозвать: " + e.message);
+    return false;
+  }
 }
 
 // Короткий текст сообщения: значок, заголовок, подпись
@@ -176,7 +191,8 @@ export function requestView(r) {
   link.href = "god.html?id=" + r.charId;
   link.style.color = "var(--accent)";
   const badge = el("span", "badge" + (r.status === "rejected" ? " red" : ""), STATUS[r.status] || r.status);
-  meta.append("Персонаж: ", link, " · подал(а) " + (r.authorNick || "?") + " · " + fmt(r.createdAt) + " ", badge);
+  meta.append("Персонаж: ", link, " · подал(а) " + (r.authorNick || "?") + " · " + fmt(r.createdAt) +
+    (r.editedAt ? " · изменена " + fmt(r.editedAt) : "") + " ", badge);
   root.append(meta);
 
   const diff = fieldsDiff(r);

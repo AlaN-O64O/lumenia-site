@@ -1,8 +1,8 @@
 // Страница inbox.html
 import { userReady } from "../core/header.js";
 import { db } from "../core/firebase.js";
-import { requestView, relationView, noticeText, pushNotice } from "../core/notify.js";
-import { collection, doc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp } from "../core/sdk/firestore.js";
+import { requestView, relationView, noticeText, pushNotice, withdrawRequest } from "../core/notify.js";
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, query, orderBy, limit, serverTimestamp } from "../core/sdk/firestore.js";
 import { $, el, fmt } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
@@ -188,18 +188,15 @@ if (!me.user) {
         go.href = "admin.html?tab=requests&req=" + n.reqId;
         bar.append(go);
       }
-      // автору: отозвать, пока не проверили
+      // автору: изменить (только правку персонажа) или отозвать, пока не проверили
       if (n.type === "request_sent" && r.status === "pending" && r.authorUid === me.user.uid) {
+        if (r.type === "anketa") {
+          const ed = el("a", "btn-link", "Изменить заявку");
+          ed.href = "edit/anketa-request.html?req=" + n.reqId;
+          bar.append(ed);
+        }
         const w = el("button", "ghost", "Отозвать заявку");
-        w.onclick = async () => {
-          if (!confirm("Отозвать заявку? Она будет удалена.")) return;
-          try {
-            await deleteDoc(doc(db, "requests", n.reqId));
-            closeModal();
-          } catch (e) {
-            alert("Не удалось отозвать: " + e.message);
-          }
-        };
+        w.onclick = async () => { if (await withdrawRequest(db, n.reqId)) closeModal(); };
         bar.append(w);
       }
       body.append(bar);

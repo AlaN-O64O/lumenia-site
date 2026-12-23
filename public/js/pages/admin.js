@@ -4,7 +4,7 @@ import { db, auth, firebaseConfig, adminAction } from "../core/firebase.js";
 import { requestView, pushNotice, adminUids } from "../core/notify.js";
 import { initializeApp, getApps } from "../core/sdk/app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "../core/sdk/auth.js";
-import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, serverTimestamp, deleteDoc, deleteField } from "../core/sdk/firestore.js";
+import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, runTransaction, serverTimestamp, deleteDoc, deleteField } from "../core/sdk/firestore.js";
 import { $, el, fmt, addRoleBadge, fillAvatar } from "../lib/dom.js";
 import { loadFonts } from "../lib/fonts.js";
 import { cleanHtml } from "../lib/sanitize.js";
@@ -36,6 +36,9 @@ if (!me.isAdmin) {
   $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
+  // Метка текста заявки: когда подана и когда изменена. Другая метка — автор уже поменял текст
+  const stamp = (r) => [r.createdAt, r.editedAt].map((t) => (t ? t.seconds + "." + t.nanoseconds : "")).join("|");
+
   async function resolve(id, r, approve, text, btns, errBox) {
     const isNewChar = r.type === "newchar";
     // заявка на версию, которой больше нет в реестре: не пишем её в обычную анкету
@@ -48,55 +51,88 @@ if (!me.isAdmin) {
       return;
     }
     btns.forEach((b) => (b.disabled = true));
+    let stale = false;   // заявку изменили, отозвали или проверили, пока она была открыта
     try {
-      const batch = writeBatch(db);
-      let newCharId = "";
-      if (approve) {
-        if (isNewChar) {
-          // создаём персонажа из заявки; владельцы — как указал автор
-          const d = r.data || {};
-          const newRef = doc(collection(db, "characters"));
-          newCharId = newRef.id;
-          batch.set(newRef, {
-            name: d.name || "", title: d.title || "", quote: d.quote || "",
-            avatar: d.avatar || "", arts: d.arts || "", anketa: d.anketa || "",
-            ownerUids: d.ownerUids || [r.authorUid], archived: false, createdAt: serverTimestamp()
-          });
-        } else {
-          batch.update(doc(db, "characters", r.charId),
-            getVersion(r.version)
-              ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
-              : { ...(r.newFields || {}), anketa: r.newHtml, updatedAt: serverTimestamp() });
+      const admins = await adminUids(db);
+      const newRef = doc(collection(db, "characters"));
+      // Транзакция: перечитывает заявку и пишет, только если она всё та же, что на экране у админа.
+      // Если автор меняет её в этот самый миг, база повторит проверку заново
+      await runTransaction(db, async (tx) => {
+        const reqRef = doc(db, "requests", id);
+        const now = await tx.get(reqRef);
+        stale = !now.exists() || now.data().status !== "pending" || stamp(now.data()) !== stamp(r);
+        if (stale) throw new Error("заявка изменилась.");
+        let newCharId = "";
+        if (approve) {
+          if (isNewChar) {
+            // создаём персонажа из заявки; владельцы — как указал автор
+            const d = r.data || {};
+            newCharId = newRef.id;
+            tx.set(newRef, {
+              name: d.name || "", title: d.title || "", quote: d.quote || "",
+              avatar: d.avatar || "", arts: d.arts || "", anketa: d.anketa || "",
+              ownerUids: d.ownerUids || [r.authorUid], archived: false, createdAt: serverTimestamp()
+            });
+          } else {
+            tx.update(doc(db, "characters", r.charId),
+              getVersion(r.version)
+                ? { [anketaKey(r.version)]: r.newHtml, updatedAt: serverTimestamp() }
+                : { ...(r.newFields || {}), anketa: r.newHtml, updatedAt: serverTimestamp() });
+          }
         }
-      }
-      batch.update(doc(db, "requests", id), {
-        status: approve ? "approved" : "rejected",
-        adminComment: text,
-        resolvedAt: serverTimestamp(),
-        resolvedBy: me.nick,
-        ...(newCharId ? { createdCharId: newCharId } : {})
+        tx.update(reqRef, {
+          status: approve ? "approved" : "rejected",
+          adminComment: text,
+          resolvedAt: serverTimestamp(),
+          resolvedBy: me.nick,
+          ...(newCharId ? { createdCharId: newCharId } : {})
+        });
+        const req = {
+          id, charId: newCharId || r.charId || "", charName: r.charName, authorNick: r.authorNick,
+          ...(isNewChar ? { kind: "newchar" } : {})
+        };
+        // автору: принято или нет
+        pushNotice(tx, db, r.authorUid, approve ? "request_approved" : "request_rejected", req, me);
+        // всем админам: что заявку проверили
+        for (const aid of admins) {
+          pushNotice(tx, db, aid, approve ? "admin_approved" : "admin_rejected", req, me);
+        }
       });
-      const req = {
-        id, charId: newCharId || r.charId || "", charName: r.charName, authorNick: r.authorNick,
-        ...(isNewChar ? { kind: "newchar" } : {})
-      };
-      // автору: принято или нет
-      pushNotice(batch, db, r.authorUid, approve ? "request_approved" : "request_rejected", req, me);
-      // всем админам: что заявку проверили
-      for (const aid of await adminUids(db)) {
-        pushNotice(batch, db, aid, approve ? "admin_approved" : "admin_rejected", req, me);
-      }
-      await batch.commit();
       closeModal();
       await loadRequests();
     } catch (e) {
+      if (stale) {                       // ничего не записано: показываем заявку заново, комментарий админа сохраняем
+        await openReview(id, null, { changed: true, text });
+        await loadRequests();
+        return;
+      }
       errBox.textContent = "Не удалось: " + e.message;
       btns.forEach((b) => (b.disabled = false));
     }
   }
 
-  async function openReview(id, r) {
-    const body = $("mBody");
+  // Ждущую заявку всегда перечитываем: автор мог изменить или отозвать её, пока открыта админка.
+  // changed — заявка поменялась, пока админ её проверял; text — комментарий, который он уже набрал
+  async function openReview(id, r, { changed = false, text = "" } = {}) {
+    if (!r || r.status === "pending") {
+      try {
+        const s = await getDoc(doc(db, "requests", id));
+        r = s.exists() ? s.data() : null;
+      } catch (e) { alert("Не удалось открыть заявку: " + e.message); return; }
+    }
+    if (!r) {
+      $("mBody").replaceChildren(el("h2", "", "Заявки больше нет"),
+        el("p", "muted", "Заявка отозвана или удалена."));
+      $("modal").classList.remove("hidden");
+      return;
+    }
+
+    const body = el("div");
+    if (changed) {
+      body.append(el("div", "note", r.status === "pending"
+        ? "Пока заявка была открыта, автор её изменил. Ничего не принято и не возвращено. Ниже новый текст: проверь его ещё раз."
+        : "Эту заявку уже проверили, пока она была у тебя открыта. Твоё решение не записано."));
+    }
     body.append(el("h2", "", r.type === "newchar"
       ? "Новый персонаж: «" + (r.charName || "?") + "»"
       : "Заявка на правку: «" + (r.charName || "?") + "»" + (getVersion(r.version) ? getVersion(r.version).texts.requestTitle : "")));
@@ -147,6 +183,7 @@ if (!me.isAdmin) {
       box.append(el("label", "", "Комментарий (обязателен, если возвращаешь)"));
       const ta = el("textarea");
       ta.maxLength = 500;
+      ta.value = text;
       box.append(ta);
       body.append(box);
 
@@ -162,6 +199,7 @@ if (!me.isAdmin) {
       ok.onclick = () => resolve(id, r, true, ta.value.trim(), [ok, no], err);
       no.onclick = () => resolve(id, r, false, ta.value.trim(), [ok, no], err);
     }
+    $("mBody").replaceChildren(body);
     $("modal").classList.remove("hidden");
   }
 
@@ -176,7 +214,7 @@ if (!me.isAdmin) {
     body.append(
       el("div", "msg-title", "«" + (x.charName || "?") + "» · " + (x.type === "newchar" ? "новый персонаж" : x.newFields ? "правка персонажа" : "правка анкеты")),
       el("div", "msg-sub", sub),
-      el("div", "msg-meta", fmt(x.createdAt))
+      el("div", "msg-meta", fmt(x.createdAt) + (x.editedAt ? " · изменена " + fmt(x.editedAt) : ""))
     );
     card.append(el("div", "msg-icon", ICON[x.status] || "📝"), body);
     card.onclick = () => openReview(x.id, x);
@@ -538,11 +576,6 @@ if (!me.isAdmin) {
 
   // ссылка из уведомления: открыть нужную заявку сразу
   const reqId = params.get("req");
-  if (reqId) {
-    try {
-      const s = await getDoc(doc(db, "requests", reqId));
-      if (s.exists()) openReview(reqId, s.data());
-    } catch (e) { /* не страшно */ }
-  }
+  if (reqId) openReview(reqId, null);
 }
   

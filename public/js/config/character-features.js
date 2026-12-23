@@ -16,6 +16,7 @@ import { DISTORTED_BUTTON_HTML } from "../versions/distorted/button.js";
 import { mountDistorted } from "../versions/distorted/fx.js";
 import { THIRST_BUTTON_HTML } from "../versions/thirst/button.js";
 import { mountThirst } from "../versions/thirst/fx.js";
+import { EPICRISIS_BUTTON_HTML } from "../versions/epicrisis/button.js";
 import { dyslexia } from "../effects/chaos.js";
 
 // ───────────────────────────────────────────────────────────────────────────────────────────
@@ -108,6 +109,20 @@ export const VERSIONS = [
       text: "#fde8f2", muted: "#d59cba", line: "#7a2a57"
     },
     texts: { hintOn: "Вернуть обычный вид", hintOff: "Налить до краёв" },
+  },
+
+  // ── Эпикриз: слившиеся Мортус и Каррон, Бог чумы и болезней (кнопка — крутящийся зелёный вихрь) ──
+  {
+    id: "epicrisis",
+    label: "Эпикриз",
+    appliesTo: ["4YrsPQCqudVIoKAOCrbV"],          // ID Мортуса и Каррона
+    editors: { premium: true },
+    button: { className: "epicrisis-btn", html: EPICRISIS_BUTTON_HTML, color: "#39ff14" },
+    palette: {
+      accent: "#3fbf2a", bg: "#030a04", glow: "#0f3d12", panel: "#0a1a0c",
+      text: "#e6f5e3", muted: "#93bd8e", line: "#24602a"
+    },
+    texts: { hintOn: "Вернуть Мортуса и Каррона", hintOff: "Показать Эпикриза" },
   },
 ];
 

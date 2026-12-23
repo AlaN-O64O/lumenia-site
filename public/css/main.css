@@ -48,6 +48,7 @@
 @import url("effects/chaos.css");
 @import url("versions/distorted.css");
 @import url("versions/thirst.css");
+@import url("versions/epicrisis.css");
 
 /* 5. Сезонное оформление — последним. Работает только при html.winter (выключатель: js/core/season.js) */
 @import url("seasons/winter.css");

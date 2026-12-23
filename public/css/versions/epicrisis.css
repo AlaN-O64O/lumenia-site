@@ -1,0 +1,17 @@
+/* ЭПИКРИЗ (id: epicrisis; Мортус и Каррон, Бог чумы и болезней) — зелёный вихрь. Кнопка: js/versions/epicrisis/button.js */
+
+/* ── Кнопка: вихрь крутится всегда, при включении разгорается ── */
+.ver-btn.epicrisis-btn { filter: drop-shadow(0 0 4px rgba(57,255,20,.4)); }
+.epicrisis-btn .halo { background: radial-gradient(circle, rgba(2,14,2,.95) 28%, rgba(30,120,16,.28) 55%, transparent 72%); }
+.epicrisis-btn .ep-vortex {
+  position: relative; display: block; width: 100%; height: 100%; border-radius: 50%;
+  filter: brightness(.75) saturate(.85); transition: filter .5s;
+  animation: ep-spin 24s linear infinite;
+}
+.ver-btn.epicrisis-btn.on { filter: drop-shadow(0 0 5px rgba(57,255,20,.55)) drop-shadow(0 0 14px rgba(57,255,20,.3)); animation: ep-pulse 2.6s ease-in-out infinite; }
+.epicrisis-btn.on .ep-vortex { filter: brightness(1.2); }
+@keyframes ep-spin { to { transform: rotate(-360deg); } }
+@keyframes ep-pulse { 50% { filter: drop-shadow(0 0 7px rgba(57,255,20,.7)) drop-shadow(0 0 20px rgba(57,255,20,.45)); } }
+
+/* ── Страница: вместо обычных обоев — тёмно-зелёный фон из palette в реестре ── */
+body.v-epicrisis-page #sky { display: none; }

@@ -292,6 +292,12 @@ service cloud.firestore {
             && request.auth.uid in resource.data.get('shatterEditors', [])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['versions', 'updatedAt'])
             && request.resource.data.get('versions', {}).diff(resource.data.get('versions', {})).affectedKeys().hasOnly(['shatter']))
+        // Эпикриз (только у Мортуса и Каррона): хозяин персонажа правит только versions.epicrisis
+        || (isMember()
+            && id == '4YrsPQCqudVIoKAOCrbV'
+            && request.auth.uid in resource.data.get('ownerUids', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['versions', 'updatedAt'])
+            && request.resource.data.get('versions', {}).diff(resource.data.get('versions', {})).affectedKeys().hasOnly(['epicrisis']))
         // Людское обличие: владелец персонажа правит только поле human (без проверки заявкой)
         || (isMember()
             && request.auth.uid in resource.data.get('ownerUids', [])

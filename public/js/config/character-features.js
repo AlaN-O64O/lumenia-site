@@ -116,7 +116,7 @@ export const VERSIONS = [
     id: "epicrisis",
     label: "Эпикриз",
     appliesTo: ["4YrsPQCqudVIoKAOCrbV"],          // ID Мортуса и Каррона
-    editors: { premium: true },
+    editors: { premium: true, uidsField: "ownerUids" },   // правят админы Premium и хозяева персонажа («Играет: …»)
     button: { className: "epicrisis-btn", html: EPICRISIS_BUTTON_HTML, color: "#39ff14" },
     palette: {
       accent: "#3fbf2a", bg: "#030a04", glow: "#0f3d12", panel: "#0a1a0c",
